@@ -1,0 +1,136 @@
+# Barbershop SaaS — agent instructions
+
+Multi-tenant SaaS to run a barbershop and beauty salon: professionals, service visits, expenses and the
+automatic split of monthly revenue between professionals, partners, expenses and rent.
+Personal project (not part of DVML).
+
+The execution plan is in `docs/MVP-PLAN.md`. Work one phase at a time, in order.
+
+## Language rules
+
+| What | Language |
+| --- | --- |
+| Packages, classes, methods, variables, tables, columns, enums, endpoints | English |
+| Documentation (`README.md`, `docs/`, this file), commit messages, PR descriptions | English |
+| Code comments (Java, TypeScript, SQL, YAML) | Portuguese |
+| User-facing text in the UI and API error messages shown to users | Portuguese (Angola, `pt-AO`) |
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend | Java 17, Spring Boot 3.x, Maven, modular monolith |
+| Persistence | PostgreSQL 16, Spring Data JPA (`jakarta.persistence`), Flyway migrations |
+| Auth | Keycloak (realm `barbershop`), backend as OAuth2 Resource Server (JWT) |
+| Files | MinIO (S3 API) for expense receipts |
+| Frontend | Next.js (App Router), TypeScript, Tailwind CSS, `clsx`, server actions, `fetch` (no axios) |
+| Tests | JUnit 5, AssertJ, Testcontainers (PostgreSQL) |
+| Environment | Docker Compose (`docker-compose.yml` at the root) |
+
+## Repository layout
+
+```
+/
+├── CLAUDE.md
+├── docker-compose.yml
+├── docs/MVP-PLAN.md
+├── infra/keycloak/realm-barbershop.json
+├── backend/
+│   └── src/main/java/ao/barbershop/
+│       ├── shared/         # tenant context, security, audit, errors, money utilities
+│       ├── company/        # tenant, users, roles
+│       ├── partners/
+│       ├── professionals/
+│       ├── catalog/        # services offered and prices
+│       ├── visits/         # service visits (a customer served by a professional)
+│       ├── expenses/       # expenses, categories, envelopes, recurring expenses
+│       ├── closing/        # split rules, monthly closing
+│       └── reports/
+└── frontend/
+    └── src/app/...
+```
+
+Each module has `api` (controllers + DTOs), `domain` (entities + rules) and `infra` (repositories) packages.
+A module calls another only through that module's public service, never through its repositories.
+
+## Core business rules
+
+- **Split of the month's gross revenue** (visits with status `COMPLETED`), configurable per tenant, stored in
+  `split_rule` with `valid_from`. The rules in force must add up to exactly 100%. Initial values:
+  - `PROFESSIONALS` 40% — each professional gets 40% of the value of the services they performed.
+  - `PARTNER` A 20%, `PARTNER` B 20% — of total revenue, regardless of who served the customer.
+  - `EXPENSES` 15% — credited to the expenses envelope.
+  - `RENT` 5% — credited to the rent envelope.
+- **Envelopes** (`EXPENSES`, `RENT`): accounts with a balance. The closing credits them; each paid expense debits
+  the envelope set on the expense. A positive balance carries over. A negative balance carries over as negative
+  and raises an alert (it is not deducted from the partners unless decided otherwise).
+- **A partner who also works as a professional** gets both lines: the professional share and the partner share.
+- **Advances** taken by partners and professionals are deducted at closing.
+- **Monthly closing**: statuses `OPEN` → `PENDING_APPROVAL` → `CLOSED`. It can be recalculated while not `CLOSED`
+  without duplicating lines. On close: store `rules_snapshot` (JSONB), lock the period's records; later
+  corrections go in as adjustments in the next month.
+- **Rounding**: `BigDecimal`, scale 2, `RoundingMode.HALF_EVEN`. The rounding difference goes to the `EXPENSES`
+  envelope so the lines always add up to the revenue.
+- Example that must pass in tests: revenue 1,500,000.00 → professionals 600,000.00; partner A 300,000.00;
+  partner B 300,000.00; expenses 225,000.00; rent 75,000.00. A barber who billed 500,000.00 → 200,000.00.
+
+## Mandatory conventions
+
+- **Multi-tenancy**: every business table has `tenant_id`. The tenant ALWAYS comes from the JWT `tenant_id` claim
+  (`TenantContext`), never from a request parameter or body. A Hibernate filter is enabled per request.
+  Each module has at least one test proving a tenant cannot read another tenant's data.
+- **Money**: `NUMERIC(14,2)` in the database, `BigDecimal` in Java, decimal `string` in JSON. Never `double`.
+  Currency is Kwanza (AOA).
+- **Roles** (Keycloak realm roles): `PARTNER`, `MANAGER`, `CASHIER`, `PROFESSIONAL`. Protect endpoints with
+  `@PreAuthorize`. `PROFESSIONAL` only sees their own visits and amounts.
+- **Migrations**: Flyway only (`V<n>__description.sql`); `spring.jpa.hibernate.ddl-auto=validate`. Never edit an
+  applied migration; add a new one.
+- **API**: REST under `/api/v1/...`, DTOs as records separate from entities, Bean Validation, errors as
+  RFC 7807 `ProblemDetail`.
+- **Audit**: create, update and delete of visits, expenses, split rules and closings write to `audit_log`.
+- **Naming**: tables and columns in snake_case (`visit_item`), classes in PascalCase.
+
+## Data model (MVP)
+
+| Table | Main columns |
+| --- | --- |
+| `tenant` | id, name, tax_id, phone, plan, status, created_at |
+| `app_user` | id, tenant_id, auth_id, name, phone, email, active |
+| `user_role` | user_id, role |
+| `partner` | id, tenant_id, user_id, active |
+| `professional` | id, tenant_id, user_id, specialty, pay_type, active |
+| `service` | id, tenant_id, name, category, price, duration_min, active |
+| `customer` | id, tenant_id, name, phone |
+| `visit` | id, tenant_id, professional_id, customer_id, visited_at, total, payment_method, status, void_reason, created_by |
+| `visit_item` | id, visit_id, service_id, price |
+| `expense_category` | id, tenant_id, name, type (`FIXED`/`VARIABLE`), default_envelope |
+| `expense` | id, tenant_id, category_id, description, amount, expense_date, envelope, receipt_key, recurring_expense_id, created_by |
+| `recurring_expense` | id, tenant_id, category_id, description, amount, day_of_month, envelope, active |
+| `envelope_movement` | id, tenant_id, envelope, type (`IN`/`OUT`), amount, movement_date, reference_type, reference_id |
+| `advance` | id, tenant_id, partner_id, professional_id, amount, advance_date, description |
+| `split_rule` | id, tenant_id, destination, partner_id, percentage, valid_from, valid_to |
+| `monthly_closing` | id, tenant_id, period (`YYYY-MM`), revenue, status, rules_snapshot, closed_at |
+| `closing_approval` | closing_id, partner_id, approved_at |
+| `closing_line` | id, closing_id, destination, partner_id, professional_id, base_amount, percentage, gross_amount, advances, net_amount, paid_at |
+| `audit_log` | id, tenant_id, user_id, entity, entity_id, action, before, after, created_at |
+
+## Commands
+
+```bash
+docker compose up -d                     # PostgreSQL, Keycloak, MinIO
+cd backend && ./mvnw spring-boot:run     # API at http://localhost:8080
+cd backend && ./mvnw verify              # tests (Docker required for Testcontainers)
+cd frontend && npm run dev               # web at http://localhost:3000
+cd frontend && npm run lint && npm run build
+```
+
+## How to work
+
+1. Before starting a phase, read it in `docs/MVP-PLAN.md` and state in a few lines what you will do.
+2. Work in small steps. One commit per completed task, message in English, imperative mood.
+3. A task is done only when `./mvnw verify` (and `npm run build` if the frontend changed) passes and the task's
+   acceptance criteria are met. Tick the box in the plan.
+4. Do not change the business rules in this file on your own. If a rule is ambiguous, use the default in
+   "Open decisions" in the plan and record the assumption at the end of the phase.
+5. Do not add dependencies outside the stack without explaining why.
+6. At the end of each phase, summarise: what was done, how to test it manually, assumptions, what is pending.
