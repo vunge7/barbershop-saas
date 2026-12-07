@@ -4,6 +4,10 @@ spring:
     name: barbershop-api
   profiles:
     default: dev
+  web:
+    # Mensagens de validação em português
+    locale: pt_BR
+    locale-resolver: fixed
   jpa:
     open-in-view: false
     hibernate:

@@ -26,13 +26,13 @@ returns UP; `npm run dev` shows the home page; logging in to Keycloak with a tes
 
 ## Phase 1 — Tenant, security and audit (`shared`, `company`)
 
-- [ ] `TenantContext` filled from the JWT `tenant_id` claim; a request without the claim → 403.
-- [ ] Hibernate filter `tenantFilter` enabled automatically on each request; base entity `TenantEntity`
+- [x] `TenantContext` filled from the JWT `tenant_id` claim; a request without the claim → 403.
+- [x] Hibernate filter `tenantFilter` enabled automatically on each request; base entity `TenantEntity`
       with `tenant_id` set in `@PrePersist` from the context.
-- [ ] Map Keycloak roles to `GrantedAuthority` (`ROLE_PARTNER`, ...).
-- [ ] Entities `AppUser` and `UserRole`; `GET /api/v1/me` returns the current user and roles.
-- [ ] `audit_log` and a reusable `AuditService`.
-- [ ] Global error handling with `ProblemDetail`.
+- [x] Map Keycloak roles to `GrantedAuthority` (`ROLE_PARTNER`, ...).
+- [x] Entities `AppUser` and `UserRole`; `GET /api/v1/me` returns the current user and roles.
+- [x] `audit_log` and a reusable `AuditService`.
+- [x] Global error handling with `ProblemDetail`.
 
 **Acceptance:** an integration test with two tenants proves A cannot see B's data; tests prove that a request
 without a token returns 401 and one without a tenant claim returns 403.
