@@ -16,17 +16,24 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: start-dev
+    # Importa o realm barbershop (só na primeira vez: se o realm já existir, é ignorado)
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Emissor (iss) fixo mesmo quando a API/web chamam o Keycloak pela rede interna
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports:
       - "8180:8080"
     volumes:
       - kcdata:/opt/keycloak/data
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
 
   minio:
-    image: minio/minio
+    # As imagens oficiais minio/minio deixaram de ser publicadas; esta é uma compilação comunitária
+    # (projecto Pigsty) do mesmo código-fonte, fixada por versão
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minio

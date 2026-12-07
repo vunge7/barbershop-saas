@@ -9,17 +9,17 @@ Run the phases in order. Every phase ends with `./mvnw verify` and `npm run buil
 
 ## Phase 0 — Repository foundation
 
-- [ ] Create the folder layout described in `CLAUDE.md` and a `.gitignore` for Java, Node and `.env`.
-- [ ] `backend/`: Spring Boot 3 project (Java 17, Maven) with web, validation, data-jpa, security,
+- [x] Create the folder layout described in `CLAUDE.md` and a `.gitignore` for Java, Node and `.env`.
+- [x] `backend/`: Spring Boot 3 project (Java 17, Maven) with web, validation, data-jpa, security,
       oauth2-resource-server, flyway, postgresql, actuator and testcontainers. Base package `ao.barbershop`.
-- [ ] `application.yml` with profiles `dev` (points to `docker-compose.yml`) and `test` (Testcontainers).
-- [ ] Migration `V1__base.sql` with the `tenant` table.
-- [ ] `frontend/`: Next.js with TypeScript, App Router, Tailwind, ESLint; a simple home page (UI text in Portuguese).
-- [ ] `infra/keycloak/realm-barbershop.json`: realm `barbershop`, clients `barbershop-web` (public, PKCE) and
+- [x] `application.yml` with profiles `dev` (points to `docker-compose.yml`) and `test` (Testcontainers).
+- [x] Migration `V1__base.sql` with the `tenant` table.
+- [x] `frontend/`: Next.js with TypeScript, App Router, Tailwind, ESLint; a simple home page (UI text in Portuguese).
+- [x] `infra/keycloak/realm-barbershop.json`: realm `barbershop`, clients `barbershop-web` (public, PKCE) and
       `barbershop-api` (bearer-only), roles `PARTNER`, `MANAGER`, `CASHIER`, `PROFESSIONAL`, a mapper that puts
       the `tenant_id` user attribute in the token, 2 test tenants with one user per role.
       Mount the file in the compose Keycloak with `--import-realm`.
-- [ ] `README.md` with a 5-step startup guide.
+- [x] `README.md` with a 5-step startup guide.
 
 **Acceptance:** `docker compose up -d` + `./mvnw spring-boot:run` start with no errors; `/actuator/health`
 returns UP; `npm run dev` shows the home page; logging in to Keycloak with a test user works.
