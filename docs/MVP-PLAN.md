@@ -75,14 +75,14 @@ permission tests per role.
 
 ## Phase 5 — Monthly closing (`closing`) — the core of the product
 
-- [ ] Pure `SplitCalculator` (no Spring, no database): takes revenue per professional, rules and advances,
+- [x] Pure `SplitCalculator` (no Spring, no database): takes revenue per professional, rules and advances,
       returns the closing lines. Full unit-test coverage.
-- [ ] Required tests: the example in `CLAUDE.md`; a month with no revenue; rounding with amounts that do not
+- [x] Required tests: the example in `CLAUDE.md`; a month with no revenue; rounding with amounts that do not
       divide evenly (lines add up to revenue); a partner who is also a professional; an advance larger than the share.
-- [ ] `MonthlyClosingService`: calculate/recalculate (`OPEN`), submit (`PENDING_APPROVAL`), approve per
+- [x] `MonthlyClosingService`: calculate/recalculate (`OPEN`), submit (`PENDING_APPROVAL`), approve per
       `PARTNER`, close once every partner has approved. Writes `closing_line`, `rules_snapshot`, envelope movements.
-- [ ] Recalculating never duplicates lines or movements.
-- [ ] Endpoints and a per-person statement (what each partner and professional receives in the month).
+- [x] Recalculating never duplicates lines or movements.
+- [x] Endpoints and a per-person statement (what each partner and professional receives in the month).
 
 **Acceptance:** the tests above pass; an integration test closes a month end to end with seed data.
 
