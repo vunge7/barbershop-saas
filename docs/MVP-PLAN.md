@@ -52,12 +52,12 @@ permission tests per role.
 
 ## Phase 3 — Visits (`visits`)
 
-- [ ] Record a visit: professional, service items (price copied at the time), optional customer,
+- [x] Record a visit: professional, service items (price copied at the time), optional customer,
       payment method (`CASH`, `CARD`, `BANK_TRANSFER`, `MULTICAIXA_EXPRESS`), date/time.
-- [ ] Void a visit (with reason, audited); visits are never deleted.
-- [ ] List with filters (period, professional); `PROFESSIONAL` sees only their own.
-- [ ] Current-month summary per professional (total billed and estimated 40% share).
-- [ ] Block creating/changing visits in `CLOSED` periods.
+- [x] Void a visit (with reason, audited); visits are never deleted.
+- [x] List with filters (period, professional); `PROFESSIONAL` sees only their own.
+- [x] Current-month summary per professional (total billed and estimated 40% share).
+- [x] Block creating/changing visits in `CLOSED` periods.
 
 **Acceptance:** tests for total calculation, voiding and the closed-period lock.
 

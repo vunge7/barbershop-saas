@@ -57,4 +57,33 @@ public abstract class ApiTest extends IntegrationTest {
     protected UUID provision(RequestPostProcessor user) throws Exception {
         return UUID.fromString(read(getJson("/api/v1/me", user), "$.id"));
     }
+
+    /** Cria um tenant completo pela API (ver TenantFixture). */
+    protected TenantFixture fixture() throws Exception {
+        UUID tenant = newTenant();
+        RequestPostProcessor manager = TestUsers.user(tenant, UUID.randomUUID().toString(), "MANAGER");
+        RequestPostProcessor cashier = TestUsers.user(tenant, UUID.randomUUID().toString(), "CASHIER");
+        RequestPostProcessor partner1 = TestUsers.user(tenant, UUID.randomUUID().toString(), "PARTNER");
+        RequestPostProcessor partner2 = TestUsers.user(tenant, UUID.randomUUID().toString(), "PARTNER");
+        RequestPostProcessor professionalUser = TestUsers.user(tenant, UUID.randomUUID().toString(), "PROFESSIONAL");
+
+        String partner1Id = read(postJson("/api/v1/partners", manager,
+                "{\"userId\":\"" + provision(partner1) + "\"}"), "$.id");
+        String partner2Id = read(postJson("/api/v1/partners", manager,
+                "{\"userId\":\"" + provision(partner2) + "\"}"), "$.id");
+        String professional1Id = read(postJson("/api/v1/professionals", manager,
+                "{\"name\":\"Profissional Um\",\"userId\":\"" + provision(professionalUser) + "\"}"), "$.id");
+        String professional2Id = read(postJson("/api/v1/professionals", manager,
+                "{\"name\":\"Profissional Dois\"}"), "$.id");
+        String haircutId = read(postJson("/api/v1/services", manager,
+                "{\"name\":\"Corte\",\"price\":\"3000.00\"}"), "$.id");
+        String beardId = read(postJson("/api/v1/services", manager,
+                "{\"name\":\"Barba\",\"price\":\"2000.00\"}"), "$.id");
+        String rentCategoryId = read(postJson("/api/v1/expense-categories", manager,
+                "{\"name\":\"Renda\",\"type\":\"FIXED\",\"defaultEnvelope\":\"RENT\"}"), "$.id");
+        String productsCategoryId = read(postJson("/api/v1/expense-categories", manager,
+                "{\"name\":\"Produtos\",\"type\":\"VARIABLE\",\"defaultEnvelope\":\"EXPENSES\"}"), "$.id");
+        return new TenantFixture(tenant, manager, cashier, partner1, partner2, professionalUser, partner1Id,
+                partner2Id, professional1Id, professional2Id, haircutId, beardId, rentCategoryId, productsCategoryId);
+    }
 }
