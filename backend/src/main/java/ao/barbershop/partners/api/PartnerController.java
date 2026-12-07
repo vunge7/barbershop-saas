@@ -1,7 +1,9 @@
 package ao.barbershop.partners.api;
 
+import ao.barbershop.company.CurrentUserService;
 import ao.barbershop.partners.PartnerService;
 import ao.barbershop.partners.PartnerSummary;
+import ao.barbershop.shared.error.NotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
@@ -31,14 +33,24 @@ public class PartnerController {
     }
 
     private final PartnerService service;
+    private final CurrentUserService currentUser;
 
-    public PartnerController(PartnerService service) {
+    public PartnerController(PartnerService service, CurrentUserService currentUser) {
         this.service = service;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
     public List<PartnerSummary> list() {
         return service.list();
+    }
+
+    /** O sócio do utilizador autenticado (404 se não for sócio). */
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('PARTNER')")
+    public PartnerSummary me() {
+        return service.findByUserId(currentUser.currentId())
+                .orElseThrow(() -> new NotFoundException("O seu utilizador não está registado como sócio."));
     }
 
     @GetMapping("/{id}")

@@ -88,14 +88,14 @@ permission tests per role.
 
 ## Phase 6 — Frontend
 
-- [ ] Keycloak login (Auth.js or an OIDC client with PKCE); the token is sent on `fetch` calls from server actions.
-- [ ] Layout with a menu per role.
-- [ ] `CASHIER`/`MANAGER`: record a visit (quick, phone-first screen), today's list.
-- [ ] `MANAGER`: master data (partners, professionals, services, categories), expenses with receipt photo.
-- [ ] `PARTNER`: month dashboard (revenue, split, envelope balances, alerts), closing approval.
-- [ ] `PROFESSIONAL`: my visits and my amount for the month.
-- [ ] Amounts always in Kz with thousands separators (`Intl.NumberFormat('pt-AO')`).
-- [ ] Basic PWA (manifest + icons) so it can be installed on a phone.
+- [x] Keycloak login (Auth.js or an OIDC client with PKCE); the token is sent on `fetch` calls from server actions.
+- [x] Layout with a menu per role.
+- [x] `CASHIER`/`MANAGER`: record a visit (quick, phone-first screen), today's list.
+- [x] `MANAGER`: master data (partners, professionals, services, categories), expenses with receipt photo.
+- [x] `PARTNER`: month dashboard (revenue, split, envelope balances, alerts), closing approval.
+- [x] `PROFESSIONAL`: my visits and my amount for the month.
+- [x] Amounts always in Kz with thousands separators (`Intl.NumberFormat('pt-AO')`).
+- [x] Basic PWA (manifest + icons) so it can be installed on a phone.
 
 **Acceptance:** full manual flow with the test users: record visits and expenses, calculate, approve and
 close the month.

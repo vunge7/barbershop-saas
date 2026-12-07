@@ -27,7 +27,19 @@ Docker (with Compose), Java 17+ and Node.js 20+.
    ```bash
    cd frontend && npm install && npm run dev
    ```
-   Open http://localhost:3000.
+   Open http://localhost:3000. The defaults point at the local stack; override them with environment variables
+   if needed:
+
+   | Variable | Default | Purpose |
+   | --- | --- | --- |
+   | `API_URL` | `http://localhost:8080` | API as seen by the Next.js server |
+   | `APP_URL` | `http://localhost:3000` | Public URL of the web app (OIDC redirects) |
+   | `KEYCLOAK_ISSUER` | `http://localhost:8180/realms/barbershop` | Issuer as seen by the browser |
+   | `KEYCLOAK_INTERNAL_ISSUER` | same as `KEYCLOAK_ISSUER` | Issuer as seen by the server (token exchange) |
+   | `KEYCLOAK_CLIENT_ID` | `barbershop-web` | Public OIDC client (Authorization Code + PKCE) |
+
+   Login is Authorization Code + PKCE against Keycloak. Tokens live in httpOnly cookies, and `src/proxy.ts`
+   renews the access token with the refresh token before it expires.
 4. **Log in** with a test user (password `dev123` for all of them):
 
    | Tenant | Partner | Partner | Manager | Cashier | Professional |

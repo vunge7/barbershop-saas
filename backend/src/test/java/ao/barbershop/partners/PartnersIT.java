@@ -43,6 +43,14 @@ class PartnersIT extends ApiTest {
     }
 
     @Test
+    void partnerReadsOwnPartnerRecord() throws Exception {
+        getJson("/api/v1/partners/me", partnerA())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("a1000000-0000-0000-0000-000000000001"));
+        getJson("/api/v1/partners/me", managerA()).andExpect(status().isForbidden());
+    }
+
+    @Test
     void onlyPartnerAndManagerAccessPartners() throws Exception {
         getJson("/api/v1/partners", partnerA()).andExpect(status().isOk());
         getJson("/api/v1/partners", managerA()).andExpect(status().isOk());
