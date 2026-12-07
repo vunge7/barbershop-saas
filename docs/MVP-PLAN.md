@@ -63,13 +63,13 @@ permission tests per role.
 
 ## Phase 4 — Expenses and envelopes (`expenses`)
 
-- [ ] Record an expense: category, amount, date, description, envelope (defaults to the category's).
-- [ ] Upload the receipt to MinIO (one bucket prefix per tenant), store `receipt_key`;
+- [x] Record an expense: category, amount, date, description, envelope (defaults to the category's).
+- [x] Upload the receipt to MinIO (one bucket prefix per tenant), store `receipt_key`;
       download through a temporary pre-signed URL.
-- [ ] Recurring expenses (e.g. rent): model + scheduled job that creates the expense on the 1st of each month,
+- [x] Recurring expenses (e.g. rent): model + scheduled job that creates the expense on the 1st of each month,
       idempotent.
-- [ ] `envelope_movement` and a balance endpoint per envelope (opening balance, ins, outs, current balance).
-- [ ] Block changes in `CLOSED` periods.
+- [x] `envelope_movement` and a balance endpoint per envelope (opening balance, ins, outs, current balance).
+- [x] Block changes in `CLOSED` periods.
 
 **Acceptance:** tests for recurrence (running the job twice creates no duplicates) and envelope balances.
 

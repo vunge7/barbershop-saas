@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -32,6 +33,12 @@ public abstract class IntegrationTest {
         @Bean
         TestPeriodLock testPeriodLock() {
             return new TestPeriodLock();
+        }
+
+        @Bean
+        @Primary
+        InMemoryReceiptStorage inMemoryReceiptStorage() {
+            return new InMemoryReceiptStorage();
         }
     }
 }

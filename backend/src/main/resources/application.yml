@@ -18,6 +18,10 @@ spring:
           time_zone: UTC
   flyway:
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   security:
     oauth2:
       resourceserver:
@@ -37,6 +41,18 @@ management:
 app:
   # Fuso horário usado para calcular os períodos mensais (YYYY-MM)
   zone: Africa/Luanda
+  storage:
+    # MinIO (API S3) para os recibos das despesas
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${STORAGE_PUBLIC_ENDPOINT:http://localhost:9000}
+    region: us-east-1
+    bucket: ${STORAGE_BUCKET:barbershop}
+    access-key: ${STORAGE_ACCESS_KEY:minio}
+    secret-key: ${STORAGE_SECRET_KEY:minio_dev123}
+  recurring-expenses:
+    # Dia 1 de cada mês às 00:05 (fuso app.zone)
+    cron: "0 5 0 1 * *"
+    run-on-startup: true
 
 ---
 # Perfil de desenvolvimento: usa os serviços do docker-compose.yml
@@ -60,3 +76,6 @@ spring:
       on-profile: test
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+app:
+  recurring-expenses:
+    run-on-startup: false
