@@ -39,13 +39,13 @@ without a token returns 401 and one without a tenant claim returns 403.
 
 ## Phase 2 — Master data (`partners`, `professionals`, `catalog`, `expenses`, `closing`)
 
-- [ ] CRUD for partners (linked to a user, active/inactive).
-- [ ] CRUD for professionals: specialty, pay type (only `COMMISSION` for now), optional user.
-- [ ] CRUD for services: name, category, price, duration.
-- [ ] CRUD for expense categories with type `FIXED`/`VARIABLE` and default envelope (`EXPENSES` or `RENT`).
-- [ ] `split_rule`: create a rule set with `valid_from`; validate the sum = 100.00%; destination `PARTNER`
+- [x] CRUD for partners (linked to a user, active/inactive).
+- [x] CRUD for professionals: specialty, pay type (only `COMMISSION` for now), optional user.
+- [x] CRUD for services: name, category, price, duration.
+- [x] CRUD for expense categories with type `FIXED`/`VARIABLE` and default envelope (`EXPENSES` or `RENT`).
+- [x] `split_rule`: create a rule set with `valid_from`; validate the sum = 100.00%; destination `PARTNER`
       requires `partner_id`. Seed for the test tenants: 40/20/20/15/5.
-- [ ] Permissions: `PARTNER` and `MANAGER` write; `CASHIER` and `PROFESSIONAL` only read services.
+- [x] Permissions: `PARTNER` and `MANAGER` write; `CASHIER` and `PROFESSIONAL` only read services.
 
 **Acceptance:** validation tests (rule sets adding up to 99% or 101% are rejected with 422);
 permission tests per role.
