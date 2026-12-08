@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -79,6 +80,26 @@ class UsersIT extends ApiTest {
             assertThat(entry.getBefore()).doesNotContain("Carla Domingos");
             assertThat(entry.getAfter()).contains("Carla Domingos", "MANAGER");
         });
+    }
+
+    @Test
+    void tokenIssuedBeforeTheEditDoesNotRevertIt() throws Exception {
+        Instant beforeEdit = Instant.now().minusSeconds(60);
+        putJson("/api/v1/users/" + cashierId, partner, body("Nome Novo", null, null, true, "CASHIER", "MANAGER"))
+                .andExpect(status().isOk());
+
+        // O utilizador continua a usar o token antigo (nome e papéis antigos) até este expirar
+        getJson("/api/v1/me", TestUsers.issuedAt(tenant, cashierSub, "Nome Antigo", beforeEdit, "CASHIER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Nome Novo"));
+        getJson("/api/v1/users", partner)
+                .andExpect(jsonPath("$[?(@.id=='" + cashierId + "')].name").value("Nome Novo"))
+                .andExpect(jsonPath("$[?(@.id=='" + cashierId + "')].roles.length()").value(2));
+
+        // Um token emitido depois (ex.: alteração feita na consola do Keycloak) volta a sincronizar
+        getJson("/api/v1/me", TestUsers.issuedAt(tenant, cashierSub, "Nome do Keycloak",
+                Instant.now().plusSeconds(1), "CASHIER"))
+                .andExpect(jsonPath("$.name").value("Nome do Keycloak"));
     }
 
     @Test

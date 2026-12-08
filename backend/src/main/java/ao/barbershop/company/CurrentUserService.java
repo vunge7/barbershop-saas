@@ -18,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -78,18 +79,19 @@ public class CurrentUserService implements CurrentUserProvider {
         String email = jwt.getClaimAsString("email");
         Set<Role> roles = EnumSet.noneOf(Role.class);
         KeycloakRolesConverter.rolesOf(jwt).forEach(role -> roles.add(Role.valueOf(role)));
+        Instant issuedAt = jwt.getIssuedAt();
         try {
-            return newTransaction.execute(status -> upsert(authId, name, email, roles));
+            return newTransaction.execute(status -> upsert(authId, name, email, roles, issuedAt));
         } catch (DataIntegrityViolationException concurrentInsert) {
             // Outro pedido criou o mesmo utilizador ao mesmo tempo: basta voltar a ler
-            return newTransaction.execute(status -> upsert(authId, name, email, roles));
+            return newTransaction.execute(status -> upsert(authId, name, email, roles, issuedAt));
         }
     }
 
-    private UserSummary upsert(String authId, String name, String email, Set<Role> roles) {
+    private UserSummary upsert(String authId, String name, String email, Set<Role> roles, Instant issuedAt) {
         AppUser user = users.findByAuthId(authId)
                 .map(existing -> {
-                    existing.syncFromToken(name, email, roles);
+                    existing.syncFromToken(name, email, roles, issuedAt);
                     return existing;
                 })
                 .orElseGet(() -> users.saveAndFlush(new AppUser(authId, name, email, roles)));

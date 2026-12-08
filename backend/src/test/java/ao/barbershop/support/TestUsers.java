@@ -4,6 +4,7 @@ import ao.barbershop.shared.security.KeycloakRolesConverter;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,6 +41,17 @@ public final class TestUsers {
                         jwt.claim("tenant_id", tenantClaim);
                     }
                 })
+                .authorities(new KeycloakRolesConverter());
+    }
+
+    /** Token com nome e data de emissão (iat) explícitos, como os do Keycloak. */
+    public static RequestPostProcessor issuedAt(UUID tenantId, String sub, String name, Instant iat, String... roles) {
+        return SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(jwt -> jwt.subject(sub)
+                        .claim("name", name)
+                        .claim("tenant_id", tenantId.toString())
+                        .claim("realm_access", Map.of("roles", List.of(roles)))
+                        .issuedAt(iat))
                 .authorities(new KeycloakRolesConverter());
     }
 

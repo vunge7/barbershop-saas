@@ -15,6 +15,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
@@ -42,6 +43,9 @@ public class AppUser extends TenantEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "profile_updated_at")
+    private Instant profileUpdatedAt;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_role", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "role", nullable = false)
@@ -58,8 +62,14 @@ public class AppUser extends TenantEntity {
         this.roles = roles.isEmpty() ? EnumSet.noneOf(Role.class) : EnumSet.copyOf(roles);
     }
 
-    /** Sincroniza nome, email e papéis com o token; devolve true se algo mudou. */
-    public boolean syncFromToken(String name, String email, Set<Role> tokenRoles) {
+    /**
+     * Sincroniza nome, email e papéis com o token; devolve true se algo mudou. Um token emitido antes da
+     * última alteração feita na aplicação traz dados antigos e é ignorado.
+     */
+    public boolean syncFromToken(String name, String email, Set<Role> tokenRoles, Instant tokenIssuedAt) {
+        if (profileUpdatedAt != null && tokenIssuedAt != null && tokenIssuedAt.isBefore(profileUpdatedAt)) {
+            return false;
+        }
         boolean changed = false;
         if (name != null && !name.equals(this.name)) {
             this.name = name;
@@ -78,13 +88,14 @@ public class AppUser extends TenantEntity {
     }
 
     /** Alteração feita por um sócio ou gerente (também enviada para o Keycloak). */
-    public void update(String name, String email, String phone, boolean active, Set<Role> newRoles) {
+    public void update(String name, String email, String phone, boolean active, Set<Role> newRoles, Instant now) {
         this.name = name;
         this.email = email;
         this.phone = phone;
         this.active = active;
         roles.clear();
         roles.addAll(newRoles);
+        this.profileUpdatedAt = now;
     }
 
     public UUID getId() { return id; }

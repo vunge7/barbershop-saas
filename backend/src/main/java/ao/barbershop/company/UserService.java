@@ -17,6 +17,7 @@ import ao.barbershop.shared.tenant.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -37,14 +38,16 @@ public class UserService {
     private final CurrentUserService currentUser;
     private final IdentityAdmin identity;
     private final AuditService audit;
+    private final Clock clock;
 
     public UserService(AppUserRepository users, TenantJpaRepository tenants, CurrentUserService currentUser,
-                       IdentityAdmin identity, AuditService audit) {
+                       IdentityAdmin identity, AuditService audit, Clock clock) {
         this.users = users;
         this.tenants = tenants;
         this.currentUser = currentUser;
         this.identity = identity;
         this.audit = audit;
+        this.clock = clock;
     }
 
     public Optional<UserSummary> find(UUID userId) {
@@ -69,7 +72,7 @@ public class UserService {
         checkCanUpdate(user, data);
         UserSummary before = toSummary(user);
         user.update(data.name().trim(), blankToNull(data.email()), blankToNull(data.phone()), data.active(),
-                data.roles());
+                data.roles(), clock.instant());
         UserSummary after = toSummary(user);
         audit.record(AUDIT_ENTITY, id, AuditAction.UPDATE, before, after);
         identity.updateUser(user.getAuthId(), user.getTenantId(),
