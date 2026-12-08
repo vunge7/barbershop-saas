@@ -102,9 +102,9 @@ close the month.
 
 ## Phase 7 — Packaging
 
-- [ ] `backend/Dockerfile` (multi-stage, JRE 17 image) and `frontend/Dockerfile` (multi-stage, standalone output).
-- [ ] Enable the `api` and `web` services in `docker-compose.yml`; variables in `.env` (`.env.example` in the repo).
-- [ ] PostgreSQL backup script (daily `pg_dump`).
+- [x] `backend/Dockerfile` (multi-stage, JRE 17 image) and `frontend/Dockerfile` (multi-stage, standalone output).
+- [x] Enable the `api` and `web` services in `docker-compose.yml`; variables in `.env` (`.env.example` in the repo).
+- [x] PostgreSQL backup script (daily `pg_dump`).
 
 **Acceptance:** `docker compose up -d --build` brings up the whole stack and the Phase 6 flow works.
 

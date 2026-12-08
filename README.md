@@ -14,7 +14,7 @@ Docker (with Compose), Java 17+ and Node.js 20+.
 
 1. **Start the infrastructure** (PostgreSQL, Keycloak, MinIO):
    ```bash
-   docker compose up -d
+   docker compose up -d postgres keycloak minio
    ```
    Keycloak imports the `barbershop` realm from `infra/keycloak/realm-barbershop.json` on first start
    (admin console: http://localhost:8180, `admin` / `admin`).
@@ -60,3 +60,36 @@ To call the API from the command line during development, get a token with the p
 curl -s -d grant_type=password -d client_id=barbershop-web -d username=gerente.a -d password=dev123 \
   http://localhost:8180/realms/barbershop/protocol/openid-connect/token
 ```
+
+## Running the whole stack in Docker
+
+```bash
+cp .env.example .env        # optional: without .env the development defaults apply
+docker compose up -d --build
+```
+
+| Service | URL | Notes |
+| --- | --- | --- |
+| `web` | http://localhost:3000 | Next.js standalone server |
+| `api` | http://localhost:8080 | Spring Boot; profile `dev` loads the test tenants (set `SPRING_PROFILES_ACTIVE=prod` to start empty) |
+| `keycloak` | http://localhost:8180 | Realm `barbershop` imported on first start |
+| `minio` | http://localhost:9001 | Console; receipts in bucket `barbershop` |
+| `postgres` | localhost:5432 | |
+| `backup` | — | Daily `pg_dump` into `./backups` |
+
+The browser reaches Keycloak and MinIO through their public URLs (`KEYCLOAK_PUBLIC_URL`, `STORAGE_PUBLIC_URL`), while
+the API and the web server use the internal Docker network; tokens keep the public issuer. If `APP_URL` changes,
+add the new redirect URI to the `barbershop-web` client in Keycloak.
+
+### Backups
+
+The `backup` service runs `infra/backup/pg-backup.sh` and writes `./backups/barbearia-YYYYMMDD-HHMMSS.dump` every
+day at `BACKUP_TIME` in `TZ` (default 02:00, Africa/Luanda), keeping `BACKUP_RETENTION_DAYS` days (default 14).
+
+```bash
+docker compose run --rm backup once                          # backup now
+docker compose run --rm --entrypoint pg_restore backup \
+  --clean --if-exists -d barbearia /backups/<file>.dump       # restore
+```
+
+Copy `./backups` off the server regularly: a backup on the same disk does not survive a disk failure.

@@ -1,7 +1,7 @@
 import { PeriodNav } from "@/components/period-nav";
 import { Badge, Card, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { api } from "@/lib/api";
-import { currentPeriod, formatDate, formatKz, formatTime, isPeriod } from "@/lib/format";
+import { currentPeriod, formatDate, formatKz, formatTime, isPeriod, STATUS_LABELS } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 import type { Statement, Visit, VisitSummary } from "@/lib/types";
 
@@ -34,7 +34,13 @@ export default async function MyMonthPage({ searchParams }: PageProps<"/me">) {
         <Card
           title="A receber"
           actions={
-            statement.provisional ? <Badge tone="warning">Provisório</Badge> : statement.status === "CLOSED" ? <Badge tone="success">Mês fechado</Badge> : <Badge tone="info">Em aprovação</Badge>
+            statement.provisional ? (
+              <Badge tone="warning">Provisório</Badge>
+            ) : (
+              <Badge tone={statement.status === "CLOSED" ? "success" : statement.status === "PENDING_APPROVAL" ? "warning" : "info"}>
+                {STATUS_LABELS[statement.status ?? "OPEN"]}
+              </Badge>
+            )
           }
         >
           <div className="text-3xl font-semibold tabular-nums">{formatKz(person.net)}</div>

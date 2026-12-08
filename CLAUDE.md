@@ -117,7 +117,8 @@ A module calls another only through that module's public service, never through 
 ## Commands
 
 ```bash
-docker compose up -d                     # PostgreSQL, Keycloak, MinIO
+docker compose up -d postgres keycloak minio   # infrastructure only (local dev)
+docker compose up -d --build             # whole stack: + api, web, daily backup
 cd backend && ./mvnw spring-boot:run     # API at http://localhost:8080
 cd backend && ./mvnw verify              # tests (Docker required for Testcontainers)
 cd frontend && npm run dev               # web at http://localhost:3000
