@@ -26,6 +26,22 @@ export async function setPartnerActive(_: ActionState, data: FormData): Promise<
   });
 }
 
+export async function saveUser(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await api(`/users/${text(data, "id")}`, {
+      method: "PUT",
+      json: {
+        name: text(data, "name"),
+        email: optional(text(data, "email")),
+        phone: optional(text(data, "phone")),
+        active: text(data, "active") === "true",
+        roles: data.getAll("roles").map(String),
+      },
+    });
+    return done("Utilizador actualizado. Os papéis novos valem a partir da próxima entrada (ou em até 15 minutos).");
+  });
+}
+
 export async function saveProfessional(_: ActionState, data: FormData): Promise<ActionState> {
   const id = text(data, "id");
   return runAction(async () => {

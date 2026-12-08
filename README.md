@@ -17,7 +17,12 @@ Docker (with Compose), Java 17+ and Node.js 20+.
    docker compose up -d postgres keycloak minio
    ```
    Keycloak imports the `barbershop` realm from `infra/keycloak/realm-barbershop.json` on first start
-   (admin console: http://localhost:8180, `admin` / `admin`).
+   (admin console: http://localhost:8180, `admin` / `admin`). The realm includes the `barbershop-admin`
+   client, a service account the API uses to edit users and roles. If your realm was imported before
+   that client existed, create it with:
+   ```bash
+   docker compose exec keycloak bash /opt/keycloak/data/import/setup-admin-client.sh
+   ```
 2. **Start the API** (profile `dev`, migrations and test data applied by Flyway):
    ```bash
    cd backend && ./mvnw spring-boot:run

@@ -19,6 +19,7 @@ final class ProblemTitles {
             case 413 -> "Ficheiro demasiado grande";
             case 415 -> "Tipo de conteúdo não suportado";
             case 422 -> "Regra de negócio violada";
+            case 502 -> "Serviço externo indisponível";
             default -> status.is5xxServerError() ? "Erro interno" : "Erro";
         };
     }

@@ -4,9 +4,10 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, EmptyState, Field, PageHeader, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ENVELOPE_LABELS, formatDate, formatKz, formatPercent } from "@/lib/format";
+import { ENVELOPE_LABELS, ROLE_LABELS, formatDate, formatKz, formatPercent } from "@/lib/format";
 import { requireSession } from "@/lib/session";
-import type { ExpenseCategory, Partner, Professional, RecurringExpense, RuleSet, Service, UserSummary } from "@/lib/types";
+import { ROLES } from "@/lib/tokens";
+import type { ExpenseCategory, Me, Partner, Professional, RecurringExpense, RuleSet, Service, UserSummary } from "@/lib/types";
 import {
   createCategory,
   createPartner,
@@ -14,6 +15,7 @@ import {
   saveProfessional,
   saveRecurring,
   saveService,
+  saveUser,
   setPartnerActive,
 } from "./actions";
 
@@ -21,6 +23,7 @@ const TABS = [
   { id: "services", label: "Serviços" },
   { id: "professionals", label: "Profissionais" },
   { id: "partners", label: "Sócios" },
+  { id: "users", label: "Utilizadores" },
   { id: "categories", label: "Categorias de despesa" },
   { id: "recurring", label: "Despesas recorrentes" },
   { id: "rules", label: "Regras de divisão" },
@@ -51,6 +54,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       {tab === "services" && <Services />}
       {tab === "professionals" && <Professionals />}
       {tab === "partners" && <Partners />}
+      {tab === "users" && <Users />}
       {tab === "categories" && <Categories />}
       {tab === "recurring" && <Recurring />}
       {tab === "rules" && <Rules />}
@@ -229,6 +233,89 @@ async function Partners() {
         </ActionForm>
       </Card>
     </div>
+  );
+}
+
+async function Users() {
+  const [users, me] = await Promise.all([api<UserSummary[]>("/users"), api<Me>("/me")]);
+  const isPartner = me.roles.includes("PARTNER");
+  // O gerente não pode dar o papel de sócio (a API recusa)
+  const assignable = ROLES.filter((r) => isPartner || r !== "PARTNER");
+  return (
+    <Card title="Utilizadores">
+      <p className="mb-2 text-sm text-zinc-500">
+        Só aparecem utilizadores que já entraram na aplicação. Novos utilizadores criam-se na consola do Keycloak.
+      </p>
+      <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        {users.map((u) => {
+          const self = u.id === me.id;
+          const locked = !isPartner && u.roles.includes("PARTNER");
+          return (
+            <li key={u.id} className="py-2">
+              <details>
+                <summary className="flex cursor-pointer flex-wrap items-center gap-2">
+                  <span className={clsx("font-medium", !u.active && "opacity-50")}>{u.name}</span>
+                  {u.roles.map((r) => (
+                    <Badge key={r} tone="info">
+                      {ROLE_LABELS[r] ?? r}
+                    </Badge>
+                  ))}
+                  {!u.active && <Badge>Inactivo</Badge>}
+                  {self && <span className="text-xs text-zinc-500">(você)</span>}
+                </summary>
+                {locked ? (
+                  <p className="mt-2 text-sm text-zinc-500">Só um sócio pode alterar utilizadores com o papel de sócio.</p>
+                ) : (
+                  <ActionForm action={saveUser} className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <input type="hidden" name="id" value={u.id} />
+                    <Field label="Nome">
+                      <input name="name" required defaultValue={u.name} className={inputClass} />
+                    </Field>
+                    <Field label="Email">
+                      <input name="email" type="email" defaultValue={u.email ?? ""} className={inputClass} />
+                    </Field>
+                    <Field label="Telefone">
+                      <input name="phone" type="tel" defaultValue={u.phone ?? ""} className={inputClass} />
+                    </Field>
+                    {self ? (
+                      // Os próprios papéis e o estado não se alteram: vão como estão
+                      <>
+                        {u.roles.map((r) => (
+                          <input key={r} type="hidden" name="roles" value={r} />
+                        ))}
+                        <input type="hidden" name="active" value="true" />
+                        <p className="text-sm text-zinc-500 sm:col-span-3">Não pode alterar os seus próprios papéis nem desactivar-se.</p>
+                      </>
+                    ) : (
+                      <>
+                        <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm sm:col-span-2">
+                          <legend className="mb-1 font-medium">Papéis</legend>
+                          {assignable.map((r) => (
+                            <label key={r} className="flex items-center gap-1.5">
+                              <input type="checkbox" name="roles" value={r} defaultChecked={u.roles.includes(r)} />
+                              {ROLE_LABELS[r]}
+                            </label>
+                          ))}
+                        </fieldset>
+                        <label className="flex items-center gap-1.5 self-end text-sm">
+                          <input type="checkbox" name="active" value="true" defaultChecked={u.active} />
+                          Activo
+                        </label>
+                      </>
+                    )}
+                    <div className="sm:col-span-3">
+                      <SubmitButton variant="secondary" pendingText="A guardar…">
+                        Guardar
+                      </SubmitButton>
+                    </div>
+                  </ActionForm>
+                )}
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

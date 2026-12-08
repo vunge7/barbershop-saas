@@ -49,6 +49,12 @@ app:
     bucket: ${STORAGE_BUCKET:barbershop}
     access-key: ${STORAGE_ACCESS_KEY:minio}
     secret-key: ${STORAGE_SECRET_KEY:minio_dev123}
+  keycloak-admin:
+    # Admin API do Keycloak, para alterar utilizadores e papéis (cliente barbershop-admin)
+    url: ${KEYCLOAK_ADMIN_URL:http://localhost:8180}
+    realm: barbershop
+    client-id: barbershop-admin
+    client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:barbershop-admin-dev}
   recurring-expenses:
     # Dia 1 de cada mês às 00:05 (fuso app.zone)
     cron: "0 5 0 1 * *"

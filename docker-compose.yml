@@ -31,6 +31,8 @@ services:
       # Emissor (iss) fixo mesmo quando a API/web chamam o Keycloak pela rede interna
       KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Usado por infra/keycloak/setup-admin-client.sh
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-barbershop-admin-dev}
     ports:
       - "8180:8080"
     volumes:
@@ -62,6 +64,9 @@ services:
       # O iss dos tokens é o URL público; as chaves (JWKS) vêm pela rede interna
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/barbershop
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/barbershop/protocol/openid-connect/certs
+      # Admin API (alterar utilizadores e papéis) pela rede interna
+      KEYCLOAK_ADMIN_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-barbershop-admin-dev}
       # Uploads pela rede interna; os URLs pré-assinados usam o endereço que o browser alcança
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_URL:-http://localhost:9000}

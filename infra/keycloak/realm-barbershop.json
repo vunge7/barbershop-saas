@@ -115,6 +115,19 @@
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "protocol": "openid-connect"
+    },
+    {
+      "clientId": "barbershop-admin",
+      "name": "Barbershop API (gestão de utilizadores)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "barbershop-admin-dev",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect"
     }
   ],
   "users": [
@@ -367,6 +380,17 @@
         "default-roles-barbershop",
         "PROFESSIONAL"
       ]
+    },
+    {
+      "username": "service-account-barbershop-admin",
+      "enabled": true,
+      "serviceAccountClientId": "barbershop-admin",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "manage-users"
+        ]
+      }
     }
   ],
   "components": {

@@ -40,5 +40,11 @@ public abstract class IntegrationTest {
         InMemoryReceiptStorage inMemoryReceiptStorage() {
             return new InMemoryReceiptStorage();
         }
+
+        @Bean
+        @Primary
+        InMemoryIdentityAdmin inMemoryIdentityAdmin() {
+            return new InMemoryIdentityAdmin();
+        }
     }
 }

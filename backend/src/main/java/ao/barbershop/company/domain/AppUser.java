@@ -77,6 +77,16 @@ public class AppUser extends TenantEntity {
         return changed;
     }
 
+    /** Alteração feita por um sócio ou gerente (também enviada para o Keycloak). */
+    public void update(String name, String email, String phone, boolean active, Set<Role> newRoles) {
+        this.name = name;
+        this.email = email;
+        this.phone = phone;
+        this.active = active;
+        roles.clear();
+        roles.addAll(newRoles);
+    }
+
     public UUID getId() { return id; }
     public String getAuthId() { return authId; }
     public String getName() { return name; }

@@ -1,7 +1,7 @@
 // Tipos das respostas da API (valores monetários chegam como string decimal)
 
 export type Me = { id: string; name: string; email?: string; roles: string[]; tenant: { id: string; name: string } };
-export type UserSummary = { id: string; name: string; email?: string; active: boolean; roles: string[] };
+export type UserSummary = { id: string; name: string; email?: string; phone?: string; active: boolean; roles: string[] };
 export type Partner = { id: string; userId: string; name: string; active: boolean };
 export type Professional = {
   id: string;
