@@ -36,6 +36,9 @@ export type Visit = {
   paymentMethod: string;
   status: "COMPLETED" | "VOIDED";
   voidReason?: string;
+  /** Quando e por quem foi anulado (conta no caixa desse dia) */
+  voidedAt?: string | null;
+  voidedByName?: string | null;
   createdBy?: string | null;
   createdByName?: string | null;
   /** Tem foto do comprovativo do pagamento */
@@ -66,6 +69,8 @@ export type Expense = {
   amount: string;
   expenseDate: string;
   envelope: "EXPENSES" | "RENT";
+  /** Paga em numerário (sai da gaveta do caixa diário) */
+  inCash: boolean;
   hasReceipt: boolean;
   recurringExpenseId?: string;
   /** Quem registou; vazio nas despesas geradas pelas recorrentes */
@@ -132,9 +137,17 @@ export type Advance = {
   amount: string;
   advanceDate: string;
   description?: string;
+  inCash: boolean;
 };
 
-export type LoanRepayment = { id: string; loanId: string; amount: string; repaymentDate: string; description?: string };
+export type LoanRepayment = {
+  id: string;
+  loanId: string;
+  amount: string;
+  repaymentDate: string;
+  description?: string;
+  inCash: boolean;
+};
 
 /** Empréstimo para reforço do caixa: entra num envelope e sai dele em cada reembolso */
 export type Loan = {
@@ -146,6 +159,7 @@ export type Loan = {
   loanDate: string;
   envelope: "EXPENSES" | "RENT";
   description?: string;
+  inCash: boolean;
   repaid: string;
   outstanding: string;
   status: "OUTSTANDING" | "REPAID";
@@ -191,4 +205,49 @@ export type RuleSet = {
     professionalName?: string;
     percentage: string;
   }[];
+};
+
+export type CashDayStatus = "NOT_OPENED" | "OPEN" | "CLOSED";
+
+/**
+ * Caixa de um dia: serviços atendidos, entradas por método, produção por profissional, adiantamentos,
+ * empréstimos e reembolsos, despesas, anulações e a gaveta:
+ * expected = openingFloat + cashRevenue − cashExpenses − cashAdvances + cashLoans − cashRepayments
+ */
+export type CashDay = {
+  date: string;
+  status: CashDayStatus;
+  session?: {
+    openingFloat: string;
+    openedByName?: string | null;
+    openedAt: string;
+    countedCash?: string | null;
+    expectedCash?: string | null;
+    /** contado − esperado: negativo é quebra, positivo é sobra */
+    difference?: string | null;
+    closingNotes?: string | null;
+    closedByName?: string | null;
+    closedAt?: string | null;
+  } | null;
+  totals: { received: string; advances: string; loans: string; repayments: string; expenses: string; voided: string };
+  services: { serviceId: string; serviceName: string; quantity: number; total: string }[];
+  visits: Visit[];
+  byPaymentMethod: PaymentSummary;
+  professionals: { professionalId: string; name: string; visits: number; produced: string; advances: string }[];
+  advances: Advance[];
+  loans: Loan[];
+  repayments: { id: string; loanId: string; lenderName: string; amount: string; description?: string; inCash: boolean }[];
+  expenses: Expense[];
+  voids: Visit[];
+  drawer: {
+    openingFloat: string;
+    cashRevenue: string;
+    cashExpenses: string;
+    cashAdvances: string;
+    cashLoans: string;
+    cashRepayments: string;
+    expected: string;
+  };
+  /** Contagem do último caixa fechado, para sugerir o fundo de troco */
+  suggestedFloat: string;
 };

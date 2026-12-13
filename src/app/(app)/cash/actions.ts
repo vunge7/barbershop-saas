@@ -23,9 +23,10 @@ export async function createAdvance(_: ActionState, data: FormData): Promise<Act
         amount: amount(data),
         advanceDate: text(data, "advanceDate"),
         description: text(data, "description") || null,
+        inCash: data.get("inCash") === "true",
       },
     });
-    invalidate("advances", "closings", "reports");
+    invalidate("advances", "closings", "reports", "cash-sessions");
     return "Adiantamento registado.";
   });
 }
@@ -33,7 +34,7 @@ export async function createAdvance(_: ActionState, data: FormData): Promise<Act
 export async function deleteAdvance(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/advances/${text(data, "id")}`, { method: "DELETE" });
-    invalidate("advances", "closings", "reports");
+    invalidate("advances", "closings", "reports", "cash-sessions");
     return "Adiantamento apagado.";
   });
 }
@@ -50,9 +51,10 @@ export async function createLoan(_: ActionState, data: FormData): Promise<Action
         loanDate: text(data, "loanDate"),
         envelope: text(data, "envelope") || "EXPENSES",
         description: text(data, "description") || null,
+        inCash: data.get("inCash") === "true",
       },
     });
-    invalidate("loans", "envelopes", "reports", "closings");
+    invalidate("loans", "envelopes", "reports", "closings", "cash-sessions");
     return "Empréstimo registado.";
   });
 }
@@ -60,7 +62,7 @@ export async function createLoan(_: ActionState, data: FormData): Promise<Action
 export async function deleteLoan(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/loans/${text(data, "id")}`, { method: "DELETE" });
-    invalidate("loans", "envelopes", "reports", "closings");
+    invalidate("loans", "envelopes", "reports", "closings", "cash-sessions");
     return "Empréstimo apagado.";
   });
 }
@@ -73,9 +75,10 @@ export async function repayLoan(_: ActionState, data: FormData): Promise<ActionS
         amount: amount(data),
         repaymentDate: text(data, "repaymentDate"),
         description: text(data, "description") || null,
+        inCash: data.get("inCash") === "true",
       },
     });
-    invalidate("loans", "envelopes", "reports", "closings");
+    invalidate("loans", "envelopes", "reports", "closings", "cash-sessions");
     return "Reembolso registado.";
   });
 }
@@ -83,7 +86,42 @@ export async function repayLoan(_: ActionState, data: FormData): Promise<ActionS
 export async function deleteRepayment(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/loans/${text(data, "loanId")}/repayments/${text(data, "id")}`, { method: "DELETE" });
-    invalidate("loans", "envelopes", "reports", "closings");
+    invalidate("loans", "envelopes", "reports", "closings", "cash-sessions");
     return "Reembolso apagado.";
+  });
+}
+
+// Caixa diário: abertura com fundo de troco, fecho com a contagem do numerário e reabertura (gerente ou sócio)
+
+export async function openCashDay(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await api(`/cash-sessions/${text(data, "date")}/open`, {
+      method: "POST",
+      json: { openingFloat: amount(data) || "0" },
+    });
+    invalidate("cash-sessions");
+    return "Caixa aberto.";
+  });
+}
+
+export async function closeCashDay(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await api(`/cash-sessions/${text(data, "date")}/close`, {
+      method: "POST",
+      json: { countedCash: amount(data), notes: text(data, "notes") || null },
+    });
+    invalidate("cash-sessions");
+    return "Caixa fechado.";
+  });
+}
+
+export async function reopenCashDay(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await api(`/cash-sessions/${text(data, "date")}/reopen`, {
+      method: "POST",
+      json: { reason: text(data, "reason") },
+    });
+    invalidate("cash-sessions");
+    return "Caixa reaberto.";
   });
 }

@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { PaymentBreakdown } from "@/components/payment-breakdown";
 import { PeriodNav } from "@/components/period-nav";
 import { SubmitButton } from "@/components/submit-button";
-import { Alert, Badge, Card, EmptyState, Highlight, PageHeader, Stat } from "@/components/ui";
+import { Alert, Badge, CashRow, Card, EmptyState, Highlight, PageHeader, Stat } from "@/components/ui";
 import { ApiError, query } from "@/lib/api";
 import {
   currentPeriod,
@@ -242,15 +242,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </ul>
         )}
       </Card>
-    </div>
-  );
-}
-
-function CashRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted">{label}</dt>
-      <dd className={clsx(strong && "font-semibold", Number(value) < 0 && "text-red-600 dark:text-red-400")}>{formatKz(value)}</dd>
     </div>
   );
 }

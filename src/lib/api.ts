@@ -63,7 +63,8 @@ export type Tag =
   | "recurring-expenses"
   | "split-rules"
   | "advances"
-  | "loans";
+  | "loans"
+  | "cash-sessions";
 
 const tagOf = (path: string) => path.split("?")[0].split("/")[1];
 

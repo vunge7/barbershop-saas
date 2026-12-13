@@ -17,11 +17,10 @@ function navFor(session: Session): NavItem[] {
     items.push({ href: "/visits/new", label: "Novo", icon: "plus" });
     items.push({ href: "/visits", label: "Atendimentos", icon: "scissors" });
   }
-  if (hasRole(session, "PARTNER", "MANAGER")) {
-    items.push({ href: "/expenses", label: "Despesas", icon: "wallet" });
-    items.push({ href: "/cash", label: "Caixa", icon: "coins" });
-    items.push({ href: "/settings", label: "Cadastros", icon: "sliders" });
-  }
+  if (hasRole(session, "PARTNER", "MANAGER")) items.push({ href: "/expenses", label: "Despesas", icon: "wallet" });
+  // O caixa (CASHIER) abre e fecha o caixa do dia
+  if (hasRole(session, "PARTNER", "MANAGER", "CASHIER")) items.push({ href: "/cash", label: "Caixa", icon: "coins" });
+  if (hasRole(session, "PARTNER", "MANAGER")) items.push({ href: "/settings", label: "Cadastros", icon: "sliders" });
   if (hasRole(session, "PROFESSIONAL")) items.push({ href: "/me", label: "O meu mês", icon: "user" });
   return items;
 }
