@@ -1,25 +1,36 @@
-import Link from "next/link";
+import { Icon, type IconName } from "@/components/icons";
+import { iconButtonClass } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ROLE_LABELS } from "@/lib/format";
 import { hasRole, requireSession, type Session } from "@/lib/session";
-import type { Me } from "@/lib/types";
+import { lookOf, type Me } from "@/lib/types";
 import { NavLinks } from "./nav-links";
 
-type NavItem = { href: string; label: string };
+type NavItem = { href: string; label: string; icon: IconName };
 
 function navFor(session: Session): NavItem[] {
   const items: NavItem[] = [];
-  if (hasRole(session, "PARTNER", "MANAGER")) items.push({ href: "/dashboard", label: "Painel" });
+  if (hasRole(session, "PARTNER", "MANAGER")) items.push({ href: "/dashboard", label: "Painel", icon: "home" });
   if (hasRole(session, "PARTNER", "MANAGER", "CASHIER")) {
-    items.push({ href: "/visits/new", label: "Novo atendimento" });
-    items.push({ href: "/visits", label: "Atendimentos" });
+    items.push({ href: "/visits/new", label: "Novo", icon: "plus" });
+    items.push({ href: "/visits", label: "Atendimentos", icon: "scissors" });
   }
   if (hasRole(session, "PARTNER", "MANAGER")) {
-    items.push({ href: "/expenses", label: "Despesas" });
-    items.push({ href: "/settings", label: "Cadastros" });
+    items.push({ href: "/expenses", label: "Despesas", icon: "wallet" });
+    items.push({ href: "/settings", label: "Cadastros", icon: "sliders" });
   }
-  if (hasRole(session, "PROFESSIONAL")) items.push({ href: "/me", label: "O meu mês" });
+  if (hasRole(session, "PROFESSIONAL")) items.push({ href: "/me", label: "O meu mês", icon: "user" });
   return items;
+}
+
+// Saudação pela hora de Luanda
+function greeting(): string {
+  const hour = Number(new Intl.DateTimeFormat("pt-AO", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Luanda" }).format(new Date()));
+  return hour < 12 ? "Bom dia" : hour < 19 ? "Boa tarde" : "Boa noite";
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -28,25 +39,28 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const items = navFor(session);
 
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-zinc-50 dark:bg-zinc-950">
-      <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
-          <Link href="/" className="font-semibold">
-            {me.tenant.name}
-          </Link>
-          <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-zinc-500 sm:inline">
-              {me.name} · {me.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ")}
-            </span>
-            {/* Link normal (sem prefetch) para a rota de logout */}
-            <a href="/auth/logout" className="text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-300">
-              Sair
-            </a>
+    // A aparência (barbearia ou salão) vem da empresa e muda os tokens de cor de tudo o que está dentro
+    <div data-look={lookOf(me.tenant.businessType)} className="flex min-h-full flex-1 flex-col bg-canvas text-ink">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-ink">
+            {initials(me.name)}
+          </span>
+          <div className="min-w-0">
+            <div className="truncate text-xs text-muted">{me.tenant.name}</div>
+            <div className="truncate font-bold">
+              {greeting()}, {me.name.split(" ")[0]}
+            </div>
           </div>
         </div>
-        <NavLinks items={items} />
+        {/* Link normal (sem prefetch) para a rota de logout */}
+        <a href="/auth/logout" className={iconButtonClass} aria-label="Sair" title="Sair">
+          <Icon name="logout" className="size-5" />
+        </a>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4">{children}</main>
+      {/* Espaço em baixo para o menu flutuante não tapar o conteúdo */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">{children}</main>
+      <NavLinks items={items} />
     </div>
   );
 }

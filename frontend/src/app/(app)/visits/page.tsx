@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Badge, Card, EmptyState, PageHeader, Stat, buttonClass, inputClass } from "@/components/ui";
+import { Icon } from "@/components/icons";
+import { Badge, Card, EmptyState, Highlight, PageHeader, buttonClass, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatKz, formatTime, isDate, PAYMENT_LABELS, today } from "@/lib/format";
 import { hasRole, requireSession } from "@/lib/session";
@@ -16,46 +17,45 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
   const canVoid = hasRole(session, "PARTNER", "MANAGER");
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Atendimentos"
         actions={
-          <div className="flex items-center gap-2">
-            <form className="flex items-center gap-2">
-              <input type="date" name="date" defaultValue={date} className={inputClass} aria-label="Data" />
-              <button className={buttonClass("secondary")}>Ver</button>
-            </form>
-            <Link href="/visits/new" className={buttonClass()}>
-              Novo
-            </Link>
-          </div>
+          <Link href="/visits/new" className={buttonClass("primary", "sm")}>
+            <Icon name="plus" className="size-4" /> Novo
+          </Link>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <Stat label="Atendimentos" value={completed.length} />
-        <Stat label="Total do dia" value={formatKz(total)} />
-      </div>
+      <form className="flex items-center gap-2">
+        <input type="date" name="date" defaultValue={date} className={inputClass} aria-label="Data" />
+        <button className={buttonClass("secondary")}>Ver</button>
+      </form>
+      <Highlight label={date === today() ? "Total de hoje" : "Total do dia"} value={formatKz(total)}>
+        <span className="text-sm text-white/70">
+          {completed.length} {completed.length === 1 ? "atendimento" : "atendimentos"}
+        </span>
+      </Highlight>
       <Card>
         {visits.length === 0 ? (
           <EmptyState>Nenhum atendimento neste dia.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="divide-y divide-line">
             {visits.map((v) => (
-              <li key={v.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+              <li key={v.id} className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums text-sm text-zinc-500">{formatTime(v.visitedAt)}</span>
-                    <span className="font-medium">{v.professionalName}</span>
+                    <span className="text-sm text-muted tabular-nums">{formatTime(v.visitedAt)}</span>
+                    <span className="font-semibold">{v.professionalName}</span>
                     {v.status === "VOIDED" && <Badge tone="danger">Anulado</Badge>}
                   </div>
-                  <div className="text-sm text-zinc-600 dark:text-zinc-400">
+                  <div className="text-sm text-muted">
                     {v.items.map((i) => i.serviceName).join(" + ")}
                     {v.customerName && ` · ${v.customerName}`} · {PAYMENT_LABELS[v.paymentMethod]}
                   </div>
-                  {v.voidReason && <div className="text-xs text-red-600">Motivo: {v.voidReason}</div>}
+                  {v.voidReason && <div className="text-xs text-red-600 dark:text-red-400">Motivo: {v.voidReason}</div>}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={v.status === "VOIDED" ? "tabular-nums line-through opacity-60" : "font-semibold tabular-nums"}>
+                  <span className={v.status === "VOIDED" ? "tabular-nums line-through opacity-60" : "font-bold tabular-nums"}>
                     {formatKz(v.total)}
                   </span>
                   {canVoid && v.status === "COMPLETED" && <VoidVisit id={v.id} />}

@@ -4,16 +4,19 @@ import ao.barbershop.expenses.domain.EnvelopeMovement;
 import ao.barbershop.expenses.domain.MovementType;
 import ao.barbershop.expenses.domain.ReferenceType;
 import ao.barbershop.expenses.infra.EnvelopeMovementRepository;
+import ao.barbershop.shared.error.BusinessRuleException;
 import ao.barbershop.shared.money.Money;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Serviço público dos envelopes: saldos e movimentos gerados pelo fecho do mês. */
@@ -21,14 +24,19 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class EnvelopeService {
 
-    private final EnvelopeMovementRepository movements;
+    private static final LocalDate EPOCH = LocalDate.of(1900, 1, 1);
+    private static final Map<Envelope, String> LABELS = Map.of(Envelope.EXPENSES, "das despesas", Envelope.RENT, "da renda");
 
-    public EnvelopeService(EnvelopeMovementRepository movements) {
+    private final EnvelopeMovementRepository movements;
+    private final Clock clock;
+
+    public EnvelopeService(EnvelopeMovementRepository movements, Clock clock) {
         this.movements = movements;
+        this.clock = clock;
     }
 
     public List<EnvelopeBalance> balances(YearMonth period) {
-        Map<Envelope, BigDecimal> before = net(movements.totals(LocalDate.of(1900, 1, 1), period.atDay(1).minusDays(1)));
+        Map<Envelope, BigDecimal> before = net(movements.totals(EPOCH, period.atDay(1).minusDays(1)));
         Map<Envelope, BigDecimal[]> during = inOut(movements.totals(period.atDay(1), period.atEndOfMonth()));
         return java.util.Arrays.stream(Envelope.values()).map(envelope -> {
             BigDecimal opening = before.getOrDefault(envelope, Money.ZERO);
@@ -53,18 +61,58 @@ public class EnvelopeService {
         });
     }
 
+    /**
+     * Valor que uma nova saída com esta data pode tirar do envelope: o menor saldo de fim de mês desde o mês
+     * da data até ao mês actual (uma saída num mês anterior também reduz os saldos transportados).
+     */
+    public BigDecimal available(Envelope envelope, LocalDate date) {
+        return available(envelope, date, null);
+    }
+
     // Movimentos das despesas (usado só pelo ExpenseService)
+    /** Regista ou actualiza a saída de uma despesa; recusa tirar mais do que o saldo do envelope. */
     @Transactional
     void recordExpense(UUID expenseId, Envelope envelope, BigDecimal amount, LocalDate date) {
-        movements.findByReferenceTypeAndReferenceId(ReferenceType.EXPENSE, expenseId)
-                .ifPresentOrElse(m -> m.update(envelope, amount, date),
-                        () -> movements.save(new EnvelopeMovement(envelope, MovementType.OUT, amount, date,
-                                ReferenceType.EXPENSE, expenseId)));
+        Optional<EnvelopeMovement> previous = movements.findByReferenceTypeAndReferenceId(ReferenceType.EXPENSE, expenseId);
+        // Uma alteração que não aumenta a saída em nenhum mês (ex.: só a descrição) passa sempre
+        if (previous.map(m -> increases(m, envelope, amount, date)).orElse(true)) {
+            BigDecimal available = available(envelope, date, previous.orElse(null));
+            if (amount.compareTo(available) > 0) {
+                throw new BusinessRuleException("Saldo insuficiente no envelope " + LABELS.get(envelope)
+                        + ": disponível " + Money.format(available.max(Money.ZERO)) + ".");
+            }
+        }
+        previous.ifPresentOrElse(m -> m.update(envelope, amount, date),
+                () -> movements.save(new EnvelopeMovement(envelope, MovementType.OUT, amount, date,
+                        ReferenceType.EXPENSE, expenseId)));
     }
 
     @Transactional
     void removeExpense(UUID expenseId) {
         movements.findByReferenceTypeAndReferenceId(ReferenceType.EXPENSE, expenseId).ifPresent(movements::delete);
+    }
+
+    /** Como available(envelope, date), mas devolvendo ao saldo a saída anterior da mesma despesa. */
+    private BigDecimal available(Envelope envelope, LocalDate date, EnvelopeMovement previous) {
+        YearMonth from = YearMonth.from(date);
+        YearMonth now = YearMonth.now(clock);
+        YearMonth to = from.isAfter(now) ? from : now;
+        BigDecimal min = null;
+        for (YearMonth period = from; !period.isAfter(to); period = period.plusMonths(1)) {
+            BigDecimal balance = net(movements.totals(EPOCH, period.atEndOfMonth())).getOrDefault(envelope, Money.ZERO);
+            if (previous != null && previous.getEnvelope() == envelope
+                    && !YearMonth.from(previous.getMovementDate()).isAfter(period)) {
+                balance = balance.add(previous.getAmount());
+            }
+            min = min == null ? balance : min.min(balance);
+        }
+        return min;
+    }
+
+    private static boolean increases(EnvelopeMovement previous, Envelope envelope, BigDecimal amount, LocalDate date) {
+        return previous.getEnvelope() != envelope
+                || amount.compareTo(previous.getAmount()) > 0
+                || YearMonth.from(date).isBefore(YearMonth.from(previous.getMovementDate()));
     }
 
     private static Map<Envelope, BigDecimal> net(List<Object[]> rows) {

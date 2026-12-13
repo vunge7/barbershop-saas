@@ -1,5 +1,6 @@
 package ao.barbershop.company.infra;
 
+import ao.barbershop.shared.error.BusinessRuleException;
 import ao.barbershop.shared.error.ConflictException;
 import ao.barbershop.shared.error.ExternalServiceException;
 import ao.barbershop.shared.error.NotFoundException;
@@ -17,8 +18,10 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,7 +38,8 @@ class KeycloakIdentityAdmin implements IdentityAdmin {
     };
     private static final ParameterizedTypeReference<List<Map<String, Object>>> LIST = new ParameterizedTypeReference<>() {
     };
-    private static final String USER = "/admin/realms/{realm}/users/{id}";
+    private static final String USERS = "/admin/realms/{realm}/users";
+    private static final String USER = USERS + "/{id}";
     private static final String USER_ROLES = USER + "/role-mappings/realm";
     private static final Set<String> MANAGED_ROLES = Arrays.stream(Role.values()).map(Enum::name)
             .collect(Collectors.toUnmodifiableSet());
@@ -51,6 +55,67 @@ class KeycloakIdentityAdmin implements IdentityAdmin {
     }
 
     @Override
+    public String createUser(UUID tenantId, NewIdentityUser user) {
+        String authId;
+        try {
+            Map<String, Object> representation = new HashMap<>();
+            representation.put("username", user.username());
+            putName(representation, user.name());
+            if (user.email() != null) {
+                representation.put("email", user.email());
+            }
+            representation.put("enabled", true);
+            representation.put("attributes", Map.of("tenant_id", List.of(tenantId.toString())));
+            representation.put("credentials",
+                    List.of(Map.of("type", "password", "value", user.password(), "temporary", true)));
+            URI location = client.post().uri(USERS, properties.realm()).headers(h -> h.setBearerAuth(token()))
+                    .contentType(MediaType.APPLICATION_JSON).body(representation).retrieve().toBodilessEntity()
+                    .getHeaders().getLocation();
+            if (location == null) {
+                throw new ExternalServiceException("O Keycloak não devolveu o utilizador criado.");
+            }
+            // O Location termina no id do utilizador: .../users/{id}
+            String path = location.getPath();
+            authId = path.substring(path.lastIndexOf('/') + 1);
+        } catch (HttpClientErrorException.Conflict e) {
+            throw new ConflictException("Já existe um utilizador com este nome de utilizador ou email.");
+        } catch (HttpClientErrorException.BadRequest e) {
+            log.warn("O Keycloak recusou o utilizador {}: {}", user.username(), e.getResponseBodyAsString());
+            throw new BusinessRuleException("O Keycloak recusou os dados do utilizador. Verifique a palavra-passe.");
+        } catch (RestClientException e) {
+            log.error("Falha ao criar o utilizador {} no Keycloak", user.username(), e);
+            throw new ExternalServiceException("Não foi possível criar o utilizador no Keycloak. Tente de novo.");
+        }
+        try {
+            updateRoles(authId, user.roles());
+        } catch (RestClientException e) {
+            // Sem papéis o utilizador ficaria inútil: desfaz a criação
+            log.error("Falha ao atribuir papéis ao utilizador {} no Keycloak", authId, e);
+            deleteQuietly(authId);
+            throw new ExternalServiceException("Não foi possível criar o utilizador no Keycloak. Tente de novo.");
+        }
+        return authId;
+    }
+
+    @Override
+    public void deleteUser(String authId, UUID tenantId) {
+        try {
+            Map<String, Object> representation = client.get().uri(USER, properties.realm(), authId)
+                    .headers(h -> h.setBearerAuth(token())).retrieve().body(MAP);
+            if (representation == null || !belongsTo(representation, tenantId)) {
+                throw new NotFoundException("Utilizador não encontrado.");
+            }
+            client.delete().uri(USER, properties.realm(), authId).headers(h -> h.setBearerAuth(token()))
+                    .retrieve().toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound e) {
+            // Já não existe no Keycloak: o resultado pretendido já se verifica
+        } catch (RestClientException e) {
+            log.error("Falha ao apagar o utilizador {} no Keycloak", authId, e);
+            throw new ExternalServiceException("Não foi possível remover o utilizador no Keycloak. Tente de novo.");
+        }
+    }
+
+    @Override
     public void updateUser(String authId, UUID tenantId, IdentityUser user) {
         try {
             Map<String, Object> representation = client.get().uri(USER, properties.realm(), authId)
@@ -60,10 +125,7 @@ class KeycloakIdentityAdmin implements IdentityAdmin {
                 throw new NotFoundException("Utilizador não encontrado.");
             }
             // Reenvia a representação completa para não perder atributos (tenant_id)
-            String name = user.name().trim();
-            int space = name.indexOf(' ');
-            representation.put("firstName", space < 0 ? name : name.substring(0, space));
-            representation.put("lastName", space < 0 ? "" : name.substring(space + 1).trim());
+            putName(representation, user.name());
             representation.put("email", user.email() == null ? "" : user.email());
             representation.put("enabled", user.enabled());
             client.put().uri(USER, properties.realm(), authId).headers(h -> h.setBearerAuth(token()))
@@ -108,6 +170,23 @@ class KeycloakIdentityAdmin implements IdentityAdmin {
             client.method(HttpMethod.DELETE).uri(USER_ROLES, properties.realm(), authId)
                     .headers(h -> h.setBearerAuth(token())).contentType(MediaType.APPLICATION_JSON).body(toRemove)
                     .retrieve().toBodilessEntity();
+        }
+    }
+
+    /** O Keycloak guarda o nome em duas partes: a primeira palavra e o resto. */
+    private static void putName(Map<String, Object> representation, String fullName) {
+        String name = fullName.trim();
+        int space = name.indexOf(' ');
+        representation.put("firstName", space < 0 ? name : name.substring(0, space));
+        representation.put("lastName", space < 0 ? "" : name.substring(space + 1).trim());
+    }
+
+    private void deleteQuietly(String authId) {
+        try {
+            client.delete().uri(USER, properties.realm(), authId).headers(h -> h.setBearerAuth(token()))
+                    .retrieve().toBodilessEntity();
+        } catch (RestClientException e) {
+            log.error("Não foi possível apagar o utilizador {} no Keycloak; apague-o à mão", authId, e);
         }
     }
 

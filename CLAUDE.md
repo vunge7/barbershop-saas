@@ -61,9 +61,13 @@ A module calls another only through that module's public service, never through 
   - `PARTNER` A 20%, `PARTNER` B 20% — of total revenue, regardless of who served the customer.
   - `EXPENSES` 15% — credited to the expenses envelope.
   - `RENT` 5% — credited to the rent envelope.
-- **Envelopes** (`EXPENSES`, `RENT`): accounts with a balance. The closing credits them; each paid expense debits
-  the envelope set on the expense. A positive balance carries over. A negative balance carries over as negative
-  and raises an alert (it is not deducted from the partners unless decided otherwise).
+- **Envelopes** (`EXPENSES`, `RENT`): accounts with a balance. The closing of an open month is recalculated
+  automatically on every visit change, so the envelopes are credited as visits come in; each paid expense debits
+  the envelope set on the expense. An expense can never take more than the envelope's available balance (the
+  lowest month-end balance from the expense's month to the current month). A positive balance carries over. A
+  balance that still turns negative (e.g. a visit voided after the money was spent) carries over as negative and
+  raises an alert (it is not deducted from the partners unless decided otherwise). Recurring expenses without
+  enough balance are skipped and retried by the daily job.
 - **A partner who also works as a professional** gets both lines: the professional share and the partner share.
 - **Advances** taken by partners and professionals are deducted at closing.
 - **Monthly closing**: statuses `OPEN` → `PENDING_APPROVAL` → `CLOSED`. It can be recalculated while not `CLOSED`
@@ -94,7 +98,7 @@ A module calls another only through that module's public service, never through 
 
 | Table | Main columns |
 | --- | --- |
-| `tenant` | id, name, tax_id, phone, plan, status, created_at |
+| `tenant` | id, name, tax_id, phone, plan, status, business_type (`BARBERSHOP`/`BEAUTY_SALON`, UI look only), created_at |
 | `app_user` | id, tenant_id, auth_id, name, phone, email, active |
 | `user_role` | user_id, role |
 | `partner` | id, tenant_id, user_id, active |

@@ -68,6 +68,11 @@ public class AdvanceService {
         return Map.of("partner", byPartner, "professional", byProfessional);
     }
 
+    /** Total adiantado a sócios e profissionais desde o início até ao fim do mês, para o caixa. */
+    public BigDecimal totalUntil(YearMonth period) {
+        return Money.normalize(advances.totalUntil(period.atEndOfMonth()));
+    }
+
     @Transactional
     public AdvanceView create(UUID partnerId, UUID professionalId, BigDecimal amount, LocalDate date, String description) {
         if ((partnerId == null) == (professionalId == null)) {

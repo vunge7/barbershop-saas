@@ -10,7 +10,7 @@ export function VoidVisit({ id }: { id: string }) {
   const [state, formAction] = useActionState(voidVisit, {});
   if (!open) {
     return (
-      <button className={buttonClass("ghost")} onClick={() => setOpen(true)}>
+      <button className={buttonClass("ghost", "sm")} onClick={() => setOpen(true)}>
         Anular
       </button>
     );
@@ -19,13 +19,13 @@ export function VoidVisit({ id }: { id: string }) {
     <form action={formAction} className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
       <input type="hidden" name="id" value={id} />
       <input name="reason" placeholder="Motivo da anulação" className={inputClass} required autoFocus />
-      <SubmitButton variant="danger" pendingText="A anular…">
+      <SubmitButton variant="danger" size="sm" pendingText="A anular…">
         Confirmar
       </SubmitButton>
-      <button type="button" className={buttonClass("ghost")} onClick={() => setOpen(false)}>
+      <button type="button" className={buttonClass("ghost", "sm")} onClick={() => setOpen(false)}>
         Cancelar
       </button>
-      {state.error && <span className="text-xs text-red-600">{state.error}</span>}
+      {state.error && <span className="text-xs text-red-600 dark:text-red-400">{state.error}</span>}
     </form>
   );
 }

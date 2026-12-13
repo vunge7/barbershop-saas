@@ -29,6 +29,7 @@ import ao.barbershop.visits.VisitService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -123,6 +124,23 @@ public class MonthlyClosingService {
         return toView(closing);
     }
 
+    /**
+     * Recalcula automaticamente o fecho de um mês em aberto (cria-o se ainda não existe), para os saldos dos
+     * envelopes reflectirem logo cada atendimento. Um fecho pendente de aprovação não muda sozinho:
+     * a aprovação detecta a diferença e pede para recalcular e submeter de novo.
+     * Corre numa transacção nova porque é chamado depois do commit da operação que mudou os dados.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recalculateIfOpen(YearMonth period) {
+        if (period.isAfter(YearMonth.now(clock))) {
+            return;
+        }
+        boolean open = closings.findByPeriod(period).map(c -> c.getStatus() == ClosingStatus.OPEN).orElse(true);
+        if (open) {
+            calculate(period);
+        }
+    }
+
     @Transactional
     public ClosingView submit(YearMonth period) {
         if (!period.isBefore(YearMonth.now(clock))) {
@@ -170,6 +188,22 @@ public class MonthlyClosingService {
         audit.record(AUDIT_ENTITY, closing.getId(), AuditAction.UPDATE, null,
                 Map.of("lineId", lineId, "paidAt", line.getPaidAt().toString()));
         return toView(closing);
+    }
+
+    /** Total líquido já pago a sócios e profissionais até ao fim do mês, para o caixa. */
+    public BigDecimal paidUntil(YearMonth period) {
+        return Money.normalize(closings.paidBefore(period.plusMonths(1).atDay(1).atStartOfDay(clock.getZone()).toInstant()));
+    }
+
+    /**
+     * Saldos dos envelopes no fim do mês. Se o fecho ainda não foi calculado (e há regras em vigor), somam-se
+     * os créditos da pré-visualização, como no painel.
+     */
+    public List<EnvelopeBalance> envelopeBalances(YearMonth period) {
+        if (closings.findByPeriod(period).isPresent() || splitRules.rulesInForce(period.atDay(1)).isEmpty()) {
+            return envelopes.balances(period);
+        }
+        return envelopeBalancesWithPreview(period, compute(period));
     }
 
     /** Extracto por pessoa. Com onlyCurrentUser, só as linhas do utilizador autenticado (como sócio e/ou profissional). */

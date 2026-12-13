@@ -1,31 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Barbearia — Gestão",
+  title: "Barbearia e Salão — Gestão",
   description: "Gestão de barbearia e salão de beleza: atendimentos, despesas e fecho do mês.",
-  appleWebApp: { capable: true, title: "Barbearia", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Gestão", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#18181b",
+  // "cover" para respeitar as zonas seguras (notch e barra inferior) no telefone
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f3f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f11" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-AO" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="pt-AO" className={`${jakarta.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );
 }

@@ -1,6 +1,16 @@
 // Tipos das respostas da API (valores monetários chegam como string decimal)
 
-export type Me = { id: string; name: string; email?: string; roles: string[]; tenant: { id: string; name: string } };
+export type BusinessType = "BARBERSHOP" | "BEAUTY_SALON";
+export type Me = {
+  id: string;
+  name: string;
+  email?: string;
+  roles: string[];
+  tenant: { id: string; name: string; businessType: BusinessType };
+};
+
+/** Valor de data-look que liga os tokens de cor e o padrão da aparência (ver globals.css) */
+export const lookOf = (businessType: BusinessType) => (businessType === "BEAUTY_SALON" ? "salon" : "barbershop");
 export type UserSummary = { id: string; name: string; email?: string; phone?: string; active: boolean; roles: string[] };
 export type Partner = { id: string; userId: string; name: string; active: boolean };
 export type Professional = {
@@ -95,6 +105,19 @@ export type Closing = {
   pendingApprovals: { partnerId: string; name: string }[];
   envelopes: EnvelopeBalance[];
   alerts: string[];
+};
+
+/** Caixa acumulado até ao fim do mês: cash = revenue − expenses − advances − paidToPeople = envelopes + owedToPeople */
+export type CashReport = {
+  period: string;
+  asOf: string;
+  revenue: string;
+  expenses: string;
+  advances: string;
+  paidToPeople: string;
+  cash: string;
+  envelopes: string;
+  owedToPeople: string;
 };
 
 export type Statement = {

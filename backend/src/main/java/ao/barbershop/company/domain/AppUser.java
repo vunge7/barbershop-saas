@@ -62,6 +62,12 @@ public class AppUser extends TenantEntity {
         this.roles = roles.isEmpty() ? EnumSet.noneOf(Role.class) : EnumSet.copyOf(roles);
     }
 
+    /** Utilizador criado por um sócio ou gerente (já criado também no Keycloak). */
+    public AppUser(String authId, String name, String email, String phone, Set<Role> roles) {
+        this(authId, name, email, roles);
+        this.phone = phone;
+    }
+
     /**
      * Sincroniza nome, email e papéis com o token; devolve true se algo mudou. Um token emitido antes da
      * última alteração feita na aplicação traz dados antigos e é ignorado.

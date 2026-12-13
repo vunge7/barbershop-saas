@@ -2,16 +2,30 @@ import clsx from "clsx";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Card, EmptyState, Field, PageHeader, inputClass } from "@/components/ui";
+import { Badge, Card, EmptyState, Field, PageHeader, inputClass, pillClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ENVELOPE_LABELS, ROLE_LABELS, formatDate, formatKz, formatPercent } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 import { ROLES } from "@/lib/tokens";
-import type { ExpenseCategory, Me, Partner, Professional, RecurringExpense, RuleSet, Service, UserSummary } from "@/lib/types";
+import {
+  lookOf,
+  type BusinessType,
+  type ExpenseCategory,
+  type Me,
+  type Partner,
+  type Professional,
+  type RecurringExpense,
+  type RuleSet,
+  type Service,
+  type UserSummary,
+} from "@/lib/types";
 import {
   createCategory,
   createPartner,
+  createUser,
+  deleteUser,
   generateRecurring,
+  saveCompany,
   saveProfessional,
   saveRecurring,
   saveService,
@@ -27,7 +41,15 @@ const TABS = [
   { id: "categories", label: "Categorias de despesa" },
   { id: "recurring", label: "Despesas recorrentes" },
   { id: "rules", label: "Regras de divisão" },
+  { id: "company", label: "Empresa" },
 ] as const;
+
+const BUSINESS_TYPES: { value: BusinessType; label: string; description: string }[] = [
+  { value: "BARBERSHOP", label: "Barbearia", description: "Laranja e riscas do poste de barbeiro" },
+  { value: "BEAUTY_SALON", label: "Salão de beleza", description: "Cor de verniz e ondas de cabelo" },
+];
+
+const SPECIALTY_SUGGESTIONS = ["Barbeiro", "Cabeleireira", "Cabeleireiro", "Esteticista", "Manicure", "Pedicure", "Maquilhadora", "Trancista"];
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   await requireSession(["PARTNER", "MANAGER"]);
@@ -37,16 +59,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   return (
     <div>
       <PageHeader title="Cadastros" />
-      <nav className="mb-4 flex gap-1 overflow-x-auto" aria-label="Secções">
+      <nav className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" aria-label="Secções">
         {TABS.map((t) => (
-          <Link
-            key={t.id}
-            href={`/settings?tab=${t.id}`}
-            className={clsx(
-              "whitespace-nowrap rounded-lg px-3 py-1.5 text-sm",
-              t.id === tab ? "bg-zinc-200 font-medium dark:bg-zinc-800" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900",
-            )}
-          >
+          <Link key={t.id} href={`/settings?tab=${t.id}`} aria-current={t.id === tab ? "page" : undefined} className={pillClass(t.id === tab)}>
             {t.label}
           </Link>
         ))}
@@ -58,6 +73,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       {tab === "categories" && <Categories />}
       {tab === "recurring" && <Recurring />}
       {tab === "rules" && <Rules />}
+      {tab === "company" && <Company />}
     </div>
   );
 }
@@ -66,7 +82,7 @@ function ActiveToggle({ active }: { active: boolean }) {
   return (
     <>
       <input type="hidden" name="active" value={String(!active)} />
-      <SubmitButton variant="ghost" pendingText="…">
+      <SubmitButton variant="ghost" size="sm" pendingText="…">
         {active ? "Desactivar" : "Activar"}
       </SubmitButton>
     </>
@@ -81,7 +97,7 @@ async function Services() {
         {services.length === 0 ? (
           <EmptyState>Ainda não há serviços.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="divide-y divide-line">
             {services.map((s) => (
               <li key={s.id} className="py-2">
                 <ActionForm action={saveService} className="flex flex-wrap items-center gap-2">
@@ -90,8 +106,8 @@ async function Services() {
                   <input type="hidden" name="category" value={s.category ?? ""} />
                   <input type="hidden" name="durationMin" value={s.durationMin ?? ""} />
                   <input type="hidden" name="active" value={String(s.active)} />
-                  <span className={clsx("min-w-40 flex-1 font-medium", !s.active && "opacity-50")}>
-                    {s.name} {s.category && <span className="text-xs text-zinc-500">· {s.category}</span>}
+                  <span className={clsx("min-w-40 flex-1 font-semibold", !s.active && "opacity-50")}>
+                    {s.name} {s.category && <span className="text-xs text-muted">· {s.category}</span>}
                     {!s.active && <Badge>Inactivo</Badge>}
                   </span>
                   <input name="price" defaultValue={s.price} inputMode="decimal" className={clsx(inputClass, "w-32 text-right")} aria-label={`Preço de ${s.name}`} />
@@ -136,20 +152,24 @@ async function Services() {
 async function Professionals() {
   const [professionals, users] = await Promise.all([api<Professional[]>("/professionals"), api<UserSummary[]>("/users")]);
   const userName = (id?: string) => users.find((u) => u.id === id)?.name;
+  // Sugestões comuns mais as especialidades já usadas, sem repetidos
+  const specialties = [...new Set([...SPECIALTY_SUGGESTIONS, ...professionals.flatMap((p) => (p.specialty ? [p.specialty] : []))])].sort(
+    (a, b) => a.localeCompare(b, "pt"),
+  );
   return (
     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
       <Card title="Profissionais">
         {professionals.length === 0 ? (
           <EmptyState>Ainda não há profissionais.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="divide-y divide-line">
             {professionals.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div className={clsx(!p.active && "opacity-50")}>
-                  <div className="font-medium">
+                  <div className="font-semibold">
                     {p.name} {!p.active && <Badge>Inactivo</Badge>}
                   </div>
-                  <div className="text-sm text-zinc-500">
+                  <div className="text-sm text-muted">
                     {p.specialty ?? "—"}
                     {p.userId && ` · utilizador: ${userName(p.userId) ?? "—"}`}
                   </div>
@@ -171,8 +191,13 @@ async function Professionals() {
           <Field label="Nome">
             <input name="name" required className={inputClass} />
           </Field>
-          <Field label="Especialidade">
-            <input name="specialty" placeholder="Barbeiro, Cabeleireira…" className={inputClass} />
+          <Field label="Especialidade" hint="Escolha da lista ou escreva uma nova">
+            <input name="specialty" list="specialty-options" autoComplete="off" placeholder="Escolha ou escreva…" className={inputClass} />
+            <datalist id="specialty-options">
+              {specialties.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
           </Field>
           <Field label="Utilizador (opcional)" hint="Para o profissional ver os seus atendimentos">
             <select name="userId" className={inputClass} defaultValue="">
@@ -200,10 +225,10 @@ async function Partners() {
         {partners.length === 0 ? (
           <EmptyState>Ainda não há sócios.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="divide-y divide-line">
             {partners.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-2 py-2">
-                <span className={clsx("font-medium", !p.active && "opacity-50")}>
+                <span className={clsx("font-semibold", !p.active && "opacity-50")}>
                   {p.name} {!p.active && <Badge>Inactivo</Badge>}
                 </span>
                 <ActionForm action={setPartnerActive}>
@@ -217,7 +242,7 @@ async function Partners() {
       </Card>
       <Card title="Adicionar sócio">
         <ActionForm action={createPartner} className="flex flex-col gap-3">
-          <Field label="Utilizador" hint="O utilizador tem de ter entrado na aplicação pelo menos uma vez">
+          <Field label="Utilizador" hint="Se ainda não existir, crie-o no separador Utilizadores">
             <select name="userId" required className={inputClass} defaultValue="">
               <option value="" disabled>
                 Escolha…
@@ -242,80 +267,127 @@ async function Users() {
   // O gerente não pode dar o papel de sócio (a API recusa)
   const assignable = ROLES.filter((r) => isPartner || r !== "PARTNER");
   return (
-    <Card title="Utilizadores">
-      <p className="mb-2 text-sm text-zinc-500">
-        Só aparecem utilizadores que já entraram na aplicação. Novos utilizadores criam-se na consola do Keycloak.
-      </p>
-      <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-        {users.map((u) => {
-          const self = u.id === me.id;
-          const locked = !isPartner && u.roles.includes("PARTNER");
-          return (
-            <li key={u.id} className="py-2">
-              <details>
-                <summary className="flex cursor-pointer flex-wrap items-center gap-2">
-                  <span className={clsx("font-medium", !u.active && "opacity-50")}>{u.name}</span>
-                  {u.roles.map((r) => (
-                    <Badge key={r} tone="info">
-                      {ROLE_LABELS[r] ?? r}
-                    </Badge>
-                  ))}
-                  {!u.active && <Badge>Inactivo</Badge>}
-                  {self && <span className="text-xs text-zinc-500">(você)</span>}
-                </summary>
-                {locked ? (
-                  <p className="mt-2 text-sm text-zinc-500">Só um sócio pode alterar utilizadores com o papel de sócio.</p>
-                ) : (
-                  <ActionForm action={saveUser} className="mt-3 grid gap-3 sm:grid-cols-3">
-                    <input type="hidden" name="id" value={u.id} />
-                    <Field label="Nome">
-                      <input name="name" required defaultValue={u.name} className={inputClass} />
-                    </Field>
-                    <Field label="Email">
-                      <input name="email" type="email" defaultValue={u.email ?? ""} className={inputClass} />
-                    </Field>
-                    <Field label="Telefone">
-                      <input name="phone" type="tel" defaultValue={u.phone ?? ""} className={inputClass} />
-                    </Field>
-                    {self ? (
-                      // Os próprios papéis e o estado não se alteram: vão como estão
-                      <>
-                        {u.roles.map((r) => (
-                          <input key={r} type="hidden" name="roles" value={r} />
-                        ))}
-                        <input type="hidden" name="active" value="true" />
-                        <p className="text-sm text-zinc-500 sm:col-span-3">Não pode alterar os seus próprios papéis nem desactivar-se.</p>
-                      </>
-                    ) : (
-                      <>
-                        <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm sm:col-span-2">
-                          <legend className="mb-1 font-medium">Papéis</legend>
-                          {assignable.map((r) => (
-                            <label key={r} className="flex items-center gap-1.5">
-                              <input type="checkbox" name="roles" value={r} defaultChecked={u.roles.includes(r)} />
-                              {ROLE_LABELS[r]}
-                            </label>
+    <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+      <Card title="Utilizadores">
+        <p className="mb-2 text-sm text-muted">
+          Utilizadores criados directamente na consola do Keycloak só aparecem depois de entrarem na aplicação.
+        </p>
+        <ul className="divide-y divide-line">
+          {users.map((u) => {
+            const self = u.id === me.id;
+            const locked = !isPartner && u.roles.includes("PARTNER");
+            return (
+              <li key={u.id} className="py-2">
+                <details>
+                  <summary className="flex cursor-pointer flex-wrap items-center gap-2">
+                    <span className={clsx("font-semibold", !u.active && "opacity-50")}>{u.name}</span>
+                    {u.roles.map((r) => (
+                      <Badge key={r} tone="info">
+                        {ROLE_LABELS[r] ?? r}
+                      </Badge>
+                    ))}
+                    {!u.active && <Badge>Inactivo</Badge>}
+                    {self && <span className="text-xs text-muted">(você)</span>}
+                  </summary>
+                  {locked ? (
+                    <p className="mt-2 text-sm text-muted">Só um sócio pode alterar utilizadores com o papel de sócio.</p>
+                  ) : (
+                    <ActionForm action={saveUser} className="mt-3 grid gap-3 sm:grid-cols-3">
+                      <input type="hidden" name="id" value={u.id} />
+                      <Field label="Nome">
+                        <input name="name" required defaultValue={u.name} className={inputClass} />
+                      </Field>
+                      <Field label="Email">
+                        <input name="email" type="email" defaultValue={u.email ?? ""} className={inputClass} />
+                      </Field>
+                      <Field label="Telefone">
+                        <input name="phone" type="tel" defaultValue={u.phone ?? ""} className={inputClass} />
+                      </Field>
+                      {self ? (
+                        // Os próprios papéis e o estado não se alteram: vão como estão
+                        <>
+                          {u.roles.map((r) => (
+                            <input key={r} type="hidden" name="roles" value={r} />
                           ))}
-                        </fieldset>
-                        <label className="flex items-center gap-1.5 self-end text-sm">
-                          <input type="checkbox" name="active" value="true" defaultChecked={u.active} />
-                          Activo
-                        </label>
-                      </>
-                    )}
-                    <div className="sm:col-span-3">
-                      <SubmitButton variant="secondary" pendingText="A guardar…">
-                        Guardar
+                          <input type="hidden" name="active" value="true" />
+                          <p className="text-sm text-muted sm:col-span-3">Não pode alterar os seus próprios papéis nem desactivar-se.</p>
+                        </>
+                      ) : (
+                        <>
+                          <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm sm:col-span-2">
+                            <legend className="mb-1 font-semibold">Papéis</legend>
+                            {assignable.map((r) => (
+                              <label key={r} className="flex items-center gap-1.5">
+                                <input type="checkbox" name="roles" value={r} defaultChecked={u.roles.includes(r)} />
+                                {ROLE_LABELS[r]}
+                              </label>
+                            ))}
+                          </fieldset>
+                          <label className="flex items-center gap-1.5 self-end text-sm">
+                            <input type="checkbox" name="active" value="true" defaultChecked={u.active} />
+                            Activo
+                          </label>
+                        </>
+                      )}
+                      <div className="sm:col-span-3">
+                        <SubmitButton variant="secondary" pendingText="A guardar…">
+                          Guardar
+                        </SubmitButton>
+                      </div>
+                    </ActionForm>
+                  )}
+                  {!locked && !self && (
+                    <ActionForm action={deleteUser} className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                      <input type="hidden" name="id" value={u.id} />
+                      <SubmitButton variant="danger" pendingText="A remover…" confirm={`Remover ${u.name}? Esta acção não pode ser desfeita.`}>
+                        Remover
                       </SubmitButton>
-                    </div>
-                  </ActionForm>
-                )}
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+                      <span className="text-xs text-muted">Só é possível sem registos associados; caso contrário, desactive-o.</span>
+                    </ActionForm>
+                  )}
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      <Card title="Novo utilizador">
+        <ActionForm action={createUser} className="flex flex-col gap-3">
+          <Field label="Nome de utilizador" hint="Usado para entrar: 3 a 50 letras, números, pontos, hífens ou sublinhados">
+            <input
+              name="username"
+              required
+              pattern="[A-Za-z0-9._\-]{3,50}"
+              autoCapitalize="none"
+              autoComplete="off"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Nome">
+            <input name="name" required maxLength={150} className={inputClass} />
+          </Field>
+          <Field label="Email">
+            <input name="email" type="email" maxLength={150} className={inputClass} />
+          </Field>
+          <Field label="Telefone">
+            <input name="phone" type="tel" maxLength={30} className={inputClass} />
+          </Field>
+          <Field label="Palavra-passe inicial" hint="Mínimo 8 caracteres. Será pedida uma nova no primeiro login">
+            <input name="password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" className={inputClass} />
+          </Field>
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <legend className="mb-1 font-semibold">Papéis</legend>
+            {assignable.map((r) => (
+              <label key={r} className="flex items-center gap-1.5">
+                <input type="checkbox" name="roles" value={r} />
+                {ROLE_LABELS[r]}
+              </label>
+            ))}
+          </fieldset>
+          <SubmitButton>Criar</SubmitButton>
+        </ActionForm>
+      </Card>
+    </div>
   );
 }
 
@@ -327,10 +399,10 @@ async function Categories() {
         {categories.length === 0 ? (
           <EmptyState>Ainda não há categorias.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="divide-y divide-line">
             {categories.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2">
-                <span className="font-medium">{c.name}</span>
+                <span className="font-semibold">{c.name}</span>
                 <span className="flex gap-2">
                   <Badge>{c.type === "FIXED" ? "Fixa" : "Variável"}</Badge>
                   <Badge tone="info">Envelope {ENVELOPE_LABELS[c.defaultEnvelope]}</Badge>
@@ -382,18 +454,18 @@ async function Recurring() {
           </ActionForm>
         }
       >
-        <p className="mb-2 text-sm text-zinc-500">São criadas automaticamente no dia 1 de cada mês.</p>
+        <p className="mb-2 text-sm text-muted">São criadas automaticamente no dia 1 de cada mês.</p>
         {items.length === 0 ? (
           <EmptyState>Sem despesas recorrentes.</EmptyState>
         ) : (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="divide-y divide-line">
             {items.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div className={clsx(!r.active && "opacity-50")}>
-                  <div className="font-medium">
+                  <div className="font-semibold">
                     {r.description} {!r.active && <Badge>Inactiva</Badge>}
                   </div>
-                  <div className="text-sm text-zinc-500">
+                  <div className="text-sm text-muted">
                     Dia {r.dayOfMonth} · {categoryName(r.categoryId)} · envelope {ENVELOPE_LABELS[r.envelope]}
                   </div>
                 </div>
@@ -444,6 +516,50 @@ async function Recurring() {
   );
 }
 
+async function Company() {
+  const me = await api<Me>("/me");
+  return (
+    <Card title="Aparência" className="max-w-2xl">
+      <p className="mb-4 text-sm text-muted">
+        A cara da aplicação para todos os utilizadores de {me.tenant.name}. Não muda serviços, preços nem a divisão do mês.
+      </p>
+      <ActionForm action={saveCompany} className="flex flex-col gap-4">
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="sr-only">Aparência</legend>
+          {BUSINESS_TYPES.map((t) => (
+            // Cada opção leva a sua própria aparência: a pré-visualização mostra as cores e o padrão verdadeiros
+            <label
+              key={t.value}
+              data-look={lookOf(t.value)}
+              className="group flex cursor-pointer flex-col gap-3 rounded-3xl bg-canvas p-3 text-ink ring-1 ring-line transition has-checked:ring-2 has-checked:ring-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+            >
+              <input type="radio" name="businessType" value={t.value} defaultChecked={me.tenant.businessType === t.value} className="sr-only" />
+              <div aria-hidden className="relative overflow-hidden rounded-2xl bg-nav p-4 text-white">
+                <div className="brand-motif absolute -top-10 -right-10 size-32 rounded-full" />
+                <div className="relative text-xs text-white/70">Receita do mês</div>
+                <div className="relative mt-0.5 text-xl font-extrabold tracking-tight tabular-nums">{formatKz("1500000")}</div>
+                <span className="relative mt-3 inline-flex h-7 items-center rounded-full bg-brand px-3 text-xs font-semibold">Atendimentos</span>
+              </div>
+              <div className="flex items-center gap-3 px-1 pb-1">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full ring-2 ring-line group-has-checked:ring-brand">
+                  <span className="size-2.5 rounded-full bg-brand opacity-0 group-has-checked:opacity-100" />
+                </span>
+                <span>
+                  <span className="block font-bold">{t.label}</span>
+                  <span className="block text-sm text-muted">{t.description}</span>
+                </span>
+              </div>
+            </label>
+          ))}
+        </fieldset>
+        <div>
+          <SubmitButton pendingText="A guardar…">Guardar aparência</SubmitButton>
+        </div>
+      </ActionForm>
+    </Card>
+  );
+}
+
 async function Rules() {
   const [current, history] = await Promise.all([api<RuleSet>("/split-rules"), api<RuleSet[]>("/split-rules/history")]);
   const label = (r: RuleSet["rules"][number]) =>
@@ -457,8 +573,8 @@ async function Rules() {
           <EmptyState>Não há regras em vigor.</EmptyState>
         ) : (
           <>
-            <p className="mb-2 text-sm text-zinc-500">Desde {formatDate(current.validFrom!)}</p>
-            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <p className="mb-2 text-sm text-muted">Desde {formatDate(current.validFrom!)}</p>
+            <ul className="divide-y divide-line">
               {current.rules.map((r) => (
                 <li key={r.id} className="flex justify-between py-2">
                   <span>{label(r)}</span>
@@ -470,13 +586,13 @@ async function Rules() {
         )}
       </Card>
       <Card title="Histórico">
-        <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+        <ul className="divide-y divide-line text-sm">
           {history.map((set) => (
             <li key={set.validFrom} className="py-2">
-              <div className="font-medium">
+              <div className="font-semibold">
                 {formatDate(set.validFrom!)} → {set.validTo ? formatDate(set.validTo) : "em vigor"}
               </div>
-              <div className="text-zinc-500">{set.rules.map((r) => `${label(r)} ${formatPercent(r.percentage)}`).join(" · ")}</div>
+              <div className="text-muted">{set.rules.map((r) => `${label(r)} ${formatPercent(r.percentage)}`).join(" · ")}</div>
             </li>
           ))}
         </ul>

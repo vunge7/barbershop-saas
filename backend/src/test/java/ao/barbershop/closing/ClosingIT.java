@@ -67,13 +67,14 @@ class ClosingIT extends ApiTest {
         visit(f.cashier(), f.professional1Id(), bigServiceId, "2026-09-10T10:00:00+01:00");
         visit(f.cashier(), f.professional2Id(), hugeServiceId, "2026-09-20T10:00:00+01:00");
 
-        // Pré-visualização: nada gravado
-        getJson("/api/v1/closings/2026-09", f.partner1())
+        // Os atendimentos já gravaram o fecho do mês (cálculo automático)
+        String closingId = read(getJson("/api/v1/closings/2026-09", f.partner1())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.provisional").value(true))
-                .andExpect(jsonPath("$.revenue").value("1500000.00"));
+                .andExpect(jsonPath("$.provisional").value(false))
+                .andExpect(jsonPath("$.revenue").value("1500000.00")), "$.id");
 
-        String closingId = read(postJson("/api/v1/closings/2026-09/calculate", f.manager(), "")
+        postJson("/api/v1/closings/2026-09/calculate", f.manager(), "")
+                .andExpect(jsonPath("$.id").value(closingId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.revenue").value("1500000.00"))
@@ -89,7 +90,7 @@ class ClosingIT extends ApiTest {
                 .andExpect(jsonPath("$.lines[4].destination").value("EXPENSES"))
                 .andExpect(jsonPath("$.lines[4].grossAmount").value("225000.00"))
                 .andExpect(jsonPath("$.lines[5].destination").value("RENT"))
-                .andExpect(jsonPath("$.lines[5].grossAmount").value("75000.00")), "$.id");
+                .andExpect(jsonPath("$.lines[5].grossAmount").value("75000.00"));
 
         // Recalcular não duplica linhas nem movimentos
         postJson("/api/v1/closings/2026-09/calculate", f.manager(), "")
@@ -176,6 +177,45 @@ class ClosingIT extends ApiTest {
     }
 
     @Test
+    void envelopesAreCreditedOnTheFirstVisitWithoutManualCalculation() throws Exception {
+        getJson("/api/v1/closings/2026-02", f.manager()).andExpect(jsonPath("$.provisional").value(true));
+        visit(f.cashier(), f.professional1Id(), f.haircutId(), "2026-02-05T10:00:00+01:00");
+
+        getJson("/api/v1/closings/2026-02", f.manager())
+                .andExpect(jsonPath("$.provisional").value(false))
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.revenue").value("3000.00"));
+        getJson("/api/v1/envelopes?period=2026-02", f.manager())
+                .andExpect(jsonPath("$[0].ins").value("450.00"))
+                .andExpect(jsonPath("$[1].ins").value("150.00"));
+    }
+
+    @Test
+    void openClosingIsRecalculatedWhenVisitsAreCreatedOrVoided() throws Exception {
+        visit(f.cashier(), f.professional1Id(), f.haircutId(), "2026-03-05T10:00:00+01:00");
+        postJson("/api/v1/closings/2026-03/calculate", f.manager(), "")
+                .andExpect(jsonPath("$.revenue").value("3000.00"));
+
+        String id = read(postJson("/api/v1/visits", f.cashier(), """
+                {"professionalId":"%s","serviceIds":["%s"],"paymentMethod":"CASH","visitedAt":"2026-03-06T10:00:00+01:00"}"""
+                .formatted(f.professional1Id(), f.haircutId())).andExpect(status().isCreated()), "$.id");
+        getJson("/api/v1/closings/2026-03", f.manager())
+                .andExpect(jsonPath("$.provisional").value(false))
+                .andExpect(jsonPath("$.revenue").value("6000.00"))
+                .andExpect(jsonPath("$.lines[0].grossAmount").value("2400.00"));
+        getJson("/api/v1/envelopes?period=2026-03", f.manager())
+                .andExpect(jsonPath("$[0].ins").value("900.00"));
+
+        postJson("/api/v1/visits/" + id + "/void", f.manager(), "{\"reason\":\"Registado em duplicado\"}")
+                .andExpect(status().isOk());
+        getJson("/api/v1/closings/2026-03", f.manager())
+                .andExpect(jsonPath("$.revenue").value("3000.00"))
+                .andExpect(jsonPath("$.lines[0].grossAmount").value("1200.00"));
+        getJson("/api/v1/envelopes?period=2026-03", f.manager())
+                .andExpect(jsonPath("$[0].ins").value("450.00"));
+    }
+
+    @Test
     void partnerWhoIsAlsoProfessionalGetsBothLinesAndAdvancesAreDeducted() throws Exception {
         UUID partner1User = provision(f.partner1());
         String partnerAsProfessional = read(postJson("/api/v1/professionals", f.manager(),
@@ -218,13 +258,18 @@ class ClosingIT extends ApiTest {
 
     @Test
     void negativeEnvelopeBalanceRaisesAnAlert() throws Exception {
-        visit(f.cashier(), f.professional1Id(), f.haircutId(), "2026-05-10T10:00:00+01:00");
+        // A renda (150,00) é paga com o saldo do envelope; anular o atendimento deixa o envelope negativo
+        String id = read(postJson("/api/v1/visits", f.cashier(), """
+                {"professionalId":"%s","serviceIds":["%s"],"paymentMethod":"CASH","visitedAt":"2026-05-10T10:00:00+01:00"}"""
+                .formatted(f.professional1Id(), f.haircutId())).andExpect(status().isCreated()), "$.id");
         postJson("/api/v1/expenses", f.manager(), """
-                {"categoryId":"%s","description":"Renda","amount":"60000","expenseDate":"2026-05-01"}"""
+                {"categoryId":"%s","description":"Renda","amount":"150","expenseDate":"2026-05-01"}"""
                 .formatted(f.rentCategoryId())).andExpect(status().isCreated());
+        postJson("/api/v1/visits/" + id + "/void", f.manager(), "{\"reason\":\"Registado por engano\"}")
+                .andExpect(status().isOk());
         postJson("/api/v1/closings/2026-05/calculate", f.manager(), "")
                 .andExpect(jsonPath("$.envelopes[1].envelope").value("RENT"))
-                .andExpect(jsonPath("$.envelopes[1].balance").value("-59850.00"))
+                .andExpect(jsonPath("$.envelopes[1].balance").value("-150.00"))
                 .andExpect(jsonPath("$.alerts", hasItem(containsString("envelope da renda fica com saldo negativo"))));
     }
 

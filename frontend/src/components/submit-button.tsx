@@ -10,16 +10,24 @@ export function SubmitButton({
   size = "md",
   className,
   pendingText = "A guardar…",
+  confirm,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary" | "danger" | "ghost";
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
   className?: string;
   pendingText?: string;
+  /** Pergunta mostrada antes de submeter (para acções que não se desfazem) */
+  confirm?: string;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className={`${buttonClass(variant, size)} ${className ?? ""}`}>
+    <button
+      type="submit"
+      disabled={pending}
+      onClick={confirm ? (e) => !window.confirm(confirm) && e.preventDefault() : undefined}
+      className={`${buttonClass(variant, size)} ${className ?? ""}`}
+    >
       {pending ? pendingText : children}
     </button>
   );

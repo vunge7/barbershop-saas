@@ -57,7 +57,7 @@ public class RecurringExpenseController {
         }
     }
 
-    public record GenerateResponse(YearMonth period, int created) {
+    public record GenerateResponse(YearMonth period, int created, int skipped) {
     }
 
     private final RecurringExpenseService service;
@@ -84,10 +84,11 @@ public class RecurringExpenseController {
         return RecurringResponse.of(service.update(id, request.toInput()));
     }
 
-    /** Gera já as despesas do mês (o mesmo que a tarefa do dia 1); pode correr várias vezes. */
+    /** Gera já as despesas do mês (o mesmo que a tarefa diária); pode correr várias vezes. */
     @PostMapping("/generate")
     public GenerateResponse generate(@RequestParam(required = false) YearMonth period) {
         YearMonth target = period == null ? YearMonth.now(clock) : period;
-        return new GenerateResponse(target, service.generate(target));
+        RecurringExpenseService.GenerateResult result = service.generate(target);
+        return new GenerateResponse(target, result.created(), result.skipped());
     }
 }

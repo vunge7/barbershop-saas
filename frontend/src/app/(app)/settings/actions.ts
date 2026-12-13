@@ -12,6 +12,15 @@ function done(message: string) {
   return message;
 }
 
+export async function saveCompany(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await api("/company", { method: "PUT", json: { businessType: text(data, "businessType") } });
+    // A aparência está no layout da app: revalida tudo
+    revalidatePath("/", "layout");
+    return "Aparência guardada.";
+  });
+}
+
 export async function createPartner(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api("/partners", { method: "POST", json: { userId: text(data, "userId") } });
@@ -23,6 +32,31 @@ export async function setPartnerActive(_: ActionState, data: FormData): Promise<
   return runAction(async () => {
     await api(`/partners/${text(data, "id")}`, { method: "PUT", json: { active: text(data, "active") === "true" } });
     return done("Sócio actualizado.");
+  });
+}
+
+export async function createUser(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await api("/users", {
+      method: "POST",
+      json: {
+        username: text(data, "username"),
+        name: text(data, "name"),
+        email: optional(text(data, "email")),
+        phone: optional(text(data, "phone")),
+        // A palavra-passe vai tal como foi escrita (espaços incluídos)
+        password: String(data.get("password") ?? ""),
+        roles: data.getAll("roles").map(String),
+      },
+    });
+    return done("Utilizador criado. No primeiro login terá de definir uma nova palavra-passe.");
+  });
+}
+
+export async function deleteUser(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await api(`/users/${text(data, "id")}`, { method: "DELETE" });
+    return done("Utilizador removido.");
   });
 }
 
@@ -106,8 +140,11 @@ export async function saveRecurring(_: ActionState, data: FormData): Promise<Act
 
 export async function generateRecurring(): Promise<ActionState> {
   return runAction(async () => {
-    const result = await api<{ created: number }>("/recurring-expenses/generate", { method: "POST" });
+    const result = await api<{ created: number; skipped: number }>("/recurring-expenses/generate", { method: "POST" });
     revalidatePath("/expenses");
-    return done(result.created === 0 ? "Nada a gerar: as despesas deste mês já existem." : `${result.created} despesa(s) criada(s).`);
+    // As que não têm saldo no envelope ficam por gerar e são tentadas de novo todos os dias
+    const skipped = result.skipped > 0 ? ` ${result.skipped} por gerar por falta de saldo no envelope.` : "";
+    if (result.created === 0 && result.skipped === 0) return done("Nada a gerar: as despesas deste mês já existem.");
+    return done(`${result.created} despesa(s) criada(s).${skipped}`);
   });
 }

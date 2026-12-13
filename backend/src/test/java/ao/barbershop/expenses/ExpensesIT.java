@@ -52,15 +52,24 @@ class ExpensesIT extends ApiTest {
         return read(postJson("/api/v1/expenses", f.manager(), body).andExpect(status().isCreated()), "$.id");
     }
 
-    private void credit(String envelope, String amount, String date) {
+    private UUID credit(String envelope, String amount, String date) {
+        return movement(f.tenantId(), envelope, "IN", amount, date);
+    }
+
+    /** Movimento de ajuste inserido directamente (as despesas só podem usar o saldo que existe). */
+    private UUID movement(UUID tenantId, String envelope, String type, String amount, String date) {
+        UUID reference = UUID.randomUUID();
         jdbc.update("""
                 insert into envelope_movement (id, tenant_id, envelope, type, amount, movement_date, reference_type, reference_id)
-                values (?, ?, ?, 'IN', ?::numeric, ?::date, 'ADJUSTMENT', ?)""",
-                UUID.randomUUID(), f.tenantId(), envelope, amount, date, UUID.randomUUID());
+                values (?, ?, ?, ?, ?::numeric, ?::date, 'ADJUSTMENT', ?)""",
+                UUID.randomUUID(), tenantId, envelope, type, amount, date, reference);
+        return reference;
     }
 
     @Test
     void envelopeDefaultsToTheCategoryAndCanBeOverridden() throws Exception {
+        credit("RENT", "60000.00", "2026-03-31");
+        credit("EXPENSES", "100.00", "2026-03-31");
         postJson("/api/v1/expenses", f.manager(), expense(f.rentCategoryId(), "60000", "2026-03-01", null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.envelope").value("RENT"))
@@ -77,6 +86,7 @@ class ExpensesIT extends ApiTest {
         credit("EXPENSES", "50000.00", "2026-04-30");       // mês anterior
         create(expense(f.productsCategoryId(), "20000", "2026-04-10", null));
         credit("EXPENSES", "30000.00", "2026-05-31");       // entrada no mês
+        credit("RENT", "61000.00", "2026-05-31");
         create(expense(f.productsCategoryId(), "12500.50", "2026-05-05", null));
         String toMove = create(expense(f.productsCategoryId(), "1000", "2026-05-06", null));
         create(expense(f.rentCategoryId(), "60000", "2026-05-01", null));
@@ -92,16 +102,18 @@ class ExpensesIT extends ApiTest {
                 .andExpect(jsonPath("$[0].negative").value(false))
                 .andExpect(jsonPath("$[1].envelope").value("RENT"))
                 .andExpect(jsonPath("$[1].openingBalance").value("0.00"))
+                .andExpect(jsonPath("$[1].ins").value("61000.00"))
                 .andExpect(jsonPath("$[1].outs").value("60000.00"))
-                .andExpect(jsonPath("$[1].balance").value("-60000.00"))
-                .andExpect(jsonPath("$[1].negative").value(true));
+                .andExpect(jsonPath("$[1].balance").value("1000.00"))
+                .andExpect(jsonPath("$[1].negative").value(false));
 
         // Alterar o envelope de uma despesa move a saída; apagar remove-a
         putJson("/api/v1/expenses/" + toMove, f.manager(), expense(f.productsCategoryId(), "1000", "2026-05-06", "RENT"))
                 .andExpect(status().isOk());
         getJson("/api/v1/envelopes?period=2026-05", f.manager())
                 .andExpect(jsonPath("$[0].outs").value("12500.50"))
-                .andExpect(jsonPath("$[1].outs").value("61000.00"));
+                .andExpect(jsonPath("$[1].outs").value("61000.00"))
+                .andExpect(jsonPath("$[1].balance").value("0.00"));
         deleteJson("/api/v1/expenses/" + toMove, f.manager()).andExpect(status().isNoContent());
         getJson("/api/v1/envelopes?period=2026-05", f.manager()).andExpect(jsonPath("$[1].outs").value("60000.00"));
 
@@ -112,7 +124,37 @@ class ExpensesIT extends ApiTest {
     }
 
     @Test
+    void expenseCannotTakeMoreThanTheEnvelopeBalance() throws Exception {
+        credit("EXPENSES", "1000.00", "2026-09-30");
+        String id = create(expense(f.productsCategoryId(), "600", "2026-09-10", null));
+
+        postJson("/api/v1/expenses", f.manager(), expense(f.productsCategoryId(), "400.01", "2026-09-11", null))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("Saldo insuficiente no envelope das despesas: disponível 400,00 Kz."));
+        postJson("/api/v1/expenses", f.manager(), expense(f.rentCategoryId(), "1", "2026-09-11", null))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("Saldo insuficiente no envelope da renda: disponível 0,00 Kz."));
+        // Um mês antes ainda não havia saldo
+        postJson("/api/v1/expenses", f.manager(), expense(f.productsCategoryId(), "1", "2026-08-31", null))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Ao alterar, o valor antigo da própria despesa volta a contar como disponível
+        putJson("/api/v1/expenses/" + id, f.manager(), expense(f.productsCategoryId(), "1000", "2026-09-10", null))
+                .andExpect(status().isOk());
+        putJson("/api/v1/expenses/" + id, f.manager(), expense(f.productsCategoryId(), "1000.01", "2026-09-10", null))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Um envelope que ficou negativo (ex.: atendimento anulado) não impede alterações que não tiram mais
+        movement(f.tenantId(), "EXPENSES", "OUT", "50.00", "2026-09-30");
+        putJson("/api/v1/expenses/" + id, f.manager(), """
+                {"categoryId":"%s","description":"Produtos de setembro","amount":"900","expenseDate":"2026-09-10"}"""
+                .formatted(f.productsCategoryId())).andExpect(status().isOk());
+        getJson("/api/v1/envelopes?period=2026-09", f.manager()).andExpect(jsonPath("$[0].balance").value("50.00"));
+    }
+
+    @Test
     void closedPeriodBlocksExpenseChanges() throws Exception {
+        credit("EXPENSES", "5000.00", "2026-07-31");
         String id = create(expense(f.productsCategoryId(), "500", "2026-07-15", null));
         periodLock.close(f.tenantId(), YearMonth.of(2026, 7));
 
@@ -127,6 +169,7 @@ class ExpensesIT extends ApiTest {
 
     @Test
     void receiptIsStoredUnderTheTenantPrefixAndServedWithAPresignedUrl() throws Exception {
+        credit("EXPENSES", "500.00", "2026-03-31");
         String id = create(expense(f.productsCategoryId(), "500", "2026-03-20", null));
         getJson("/api/v1/expenses/" + id + "/receipt", f.manager()).andExpect(status().isNotFound());
 
@@ -160,8 +203,14 @@ class ExpensesIT extends ApiTest {
                 {"categoryId":"%s","description":"Internet (suspensa)","amount":"9000","dayOfMonth":5,"active":false}"""
                 .formatted(f.productsCategoryId())).andExpect(status().isCreated());
 
+        // Sem saldo na renda fica por gerar; volta a tentar quando houver saldo
         postJson("/api/v1/recurring-expenses/generate?period=2026-02", f.manager(), "")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(0))
+                .andExpect(jsonPath("$.skipped").value(1));
+        credit("RENT", "60000.00", "2026-02-28");
+        postJson("/api/v1/recurring-expenses/generate?period=2026-02", f.manager(), "")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1)).andExpect(jsonPath("$.skipped").value(0));
         postJson("/api/v1/recurring-expenses/generate?period=2026-02", f.manager(), "")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(0));
 
@@ -183,9 +232,10 @@ class ExpensesIT extends ApiTest {
         postJson("/api/v1/recurring-expenses", f.manager(), """
                 {"categoryId":"%s","description":"Renda","amount":"1000","dayOfMonth":1}"""
                 .formatted(f.rentCategoryId())).andExpect(status().isCreated());
-        job.run();
-        job.run();
         YearMonth now = YearMonth.now(java.time.ZoneId.of("Africa/Luanda"));
+        credit("RENT", "1000.00", now.atDay(1).toString());
+        job.run();
+        job.run();
         getJson("/api/v1/expenses?from=" + now.atDay(1) + "&to=" + now.atEndOfMonth(), f.manager())
                 .andExpect(jsonPath("$", hasSize(1)));
     }
@@ -200,6 +250,8 @@ class ExpensesIT extends ApiTest {
 
     @Test
     void tenantCannotSeeAnotherTenantsExpenses() throws Exception {
+        UUID tenantA = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        UUID creditOfA = movement(tenantA, "EXPENSES", "IN", "1234.00", "2026-01-31");
         String expenseOfA = read(postJson("/api/v1/expenses", managerA(),
                 expense("a3000000-0000-0000-0000-000000000003", "1234", "2026-01-15", null))
                 .andExpect(status().isCreated()), "$.id");
@@ -211,5 +263,6 @@ class ExpensesIT extends ApiTest {
         postJson("/api/v1/expenses", managerB(), expense("a3000000-0000-0000-0000-000000000003", "1", "2026-01-15", null))
                 .andExpect(status().isNotFound());
         deleteJson("/api/v1/expenses/" + expenseOfA, managerA()).andExpect(status().isNoContent());
+        jdbc.update("delete from envelope_movement where reference_id = ?", creditOfA);
     }
 }

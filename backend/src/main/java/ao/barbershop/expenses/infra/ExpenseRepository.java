@@ -6,6 +6,7 @@ import ao.barbershop.shared.persistence.TenantRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +21,10 @@ public interface ExpenseRepository extends TenantRepository<Expense> {
             order by e.expenseDate desc, e.createdAt desc""")
     List<Expense> search(@Param("from") LocalDate from, @Param("to") LocalDate to,
                          @Param("categoryId") UUID categoryId, @Param("envelope") Envelope envelope);
+
+    /** Total das despesas até uma data (inclusive); null se não houver nenhuma. */
+    @Query("select sum(e.amount) from Expense e where e.expenseDate <= :to")
+    BigDecimal totalUntil(@Param("to") LocalDate to);
 
     boolean existsByRecurringExpenseIdAndExpenseDateBetween(UUID recurringExpenseId, LocalDate from, LocalDate to);
 }

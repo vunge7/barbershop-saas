@@ -26,6 +26,6 @@ public class MeController {
         Tenant tenant = userService.currentTenant();
         return new MeResponse(user.id(), user.name(), user.email(), user.phone(),
                 user.roles().stream().map(Enum::name).sorted().toList(),
-                new MeResponse.TenantInfo(tenant.getId(), tenant.getName()));
+                MeResponse.TenantInfo.of(tenant));
     }
 }

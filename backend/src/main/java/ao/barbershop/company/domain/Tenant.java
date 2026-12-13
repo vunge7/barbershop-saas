@@ -2,6 +2,8 @@ package ao.barbershop.company.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -30,6 +32,10 @@ public class Tenant {
     @Column(nullable = false)
     private String status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "business_type", nullable = false)
+    private BusinessType businessType;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -42,9 +48,14 @@ public class Tenant {
     public String getPhone() { return phone; }
     public String getPlan() { return plan; }
     public String getStatus() { return status; }
+    public BusinessType getBusinessType() { return businessType; }
     public Instant getCreatedAt() { return createdAt; }
 
     public boolean isActive() {
         return "ACTIVE".equals(status);
+    }
+
+    public void changeBusinessType(BusinessType businessType) {
+        this.businessType = businessType;
     }
 }

@@ -1,20 +1,13 @@
 "use client";
 
-import clsx from "clsx";
 import { useActionState, useState } from "react";
-import { Alert, Field, inputClass } from "@/components/ui";
+import { Alert, Field, chipClass as chip, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { formatKz, PAYMENT_LABELS } from "@/lib/format";
 import type { Professional, Service } from "@/lib/types";
 import { createVisit } from "../actions";
 
-const chip = (selected: boolean) =>
-  clsx(
-    "rounded-xl border px-3 py-3 text-left text-sm transition active:scale-[0.98]",
-    selected
-      ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900"
-      : "border-zinc-300 bg-white hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900",
-  );
+const legend = "mb-2 text-[17px] font-bold tracking-tight";
 
 export function VisitForm({ professionals, services }: { professionals: Professional[]; services: Service[] }) {
   const [state, formAction] = useActionState(createVisit, {});
@@ -38,11 +31,11 @@ function VisitFields({ professionals, services, error }: { professionals: Profes
   return (
     <>
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Profissional</legend>
+        <legend className={legend}>Profissional</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {professionals.map((p) => (
             <button type="button" key={p.id} className={chip(professionalId === p.id)} onClick={() => setProfessionalId(p.id)} aria-pressed={professionalId === p.id}>
-              <span className="block font-medium">{p.name}</span>
+              <span className="block font-semibold">{p.name}</span>
               {p.specialty && <span className="block text-xs opacity-70">{p.specialty}</span>}
             </button>
           ))}
@@ -51,11 +44,11 @@ function VisitFields({ professionals, services, error }: { professionals: Profes
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Serviços</legend>
+        <legend className={legend}>Serviços</legend>
         <div className="grid grid-cols-2 gap-2">
           {services.map((s) => (
             <button type="button" key={s.id} className={chip(selected.includes(s.id))} onClick={() => toggle(s.id)} aria-pressed={selected.includes(s.id)}>
-              <span className="block font-medium">{s.name}</span>
+              <span className="block font-semibold">{s.name}</span>
               <span className="block text-xs tabular-nums opacity-70">{formatKz(s.price)}</span>
             </button>
           ))}
@@ -66,7 +59,7 @@ function VisitFields({ professionals, services, error }: { professionals: Profes
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Pagamento</legend>
+        <legend className={legend}>Pagamento</legend>
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(PAYMENT_LABELS).map(([value, label]) => (
             <button type="button" key={value} className={chip(payment === value)} onClick={() => setPayment(value)} aria-pressed={payment === value}>
@@ -77,8 +70,8 @@ function VisitFields({ professionals, services, error }: { professionals: Profes
         <input type="hidden" name="paymentMethod" value={payment} />
       </fieldset>
 
-      <details className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
-        <summary className="cursor-pointer text-sm font-medium">Cliente (opcional)</summary>
+      <details className="rounded-3xl bg-surface p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Cliente (opcional)</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label="Nome">
             <input name="customerName" className={inputClass} autoComplete="off" />
@@ -91,10 +84,11 @@ function VisitFields({ professionals, services, error }: { professionals: Profes
 
       {error && <Alert>{error}</Alert>}
 
-      <div className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-zinc-50/95 px-4 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
-        <div className="mb-2 flex items-baseline justify-between">
-          <span className="text-sm text-zinc-500">Total</span>
-          <span className="text-2xl font-semibold tabular-nums">{formatKz(total)}</span>
+      {/* Fica colado por cima do menu inferior */}
+      <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] rounded-3xl bg-surface p-4 shadow-xl ring-1 shadow-black/10 ring-line">
+        <div className="mb-3 flex items-baseline justify-between">
+          <span className="text-sm text-muted">Total</span>
+          <span className="text-2xl font-extrabold tracking-tight tabular-nums">{formatKz(total)}</span>
         </div>
         <SubmitButton size="lg" className="w-full" pendingText="A registar…">
           Registar atendimento

@@ -86,6 +86,19 @@ The browser reaches Keycloak and MinIO through their public URLs (`KEYCLOAK_PUBL
 the API and the web server use the internal Docker network; tokens keep the public issuer. If `APP_URL` changes,
 add the new redirect URI to the `barbershop-web` client in Keycloak.
 
+### Production on a VPS with Dokploy
+
+`docker-compose.prod.yml` puts the stack behind Dokploy's Traefik (HTTPS with Let's Encrypt) and publishes no
+host ports. Only `web` (`APP_HOST`), `keycloak` (`AUTH_HOST`) and the MinIO S3 API (`FILES_HOST`) are routed.
+
+```bash
+# on the server, in the project folder, with a .env holding strong passwords, https:// URLs and *_HOST names
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# first start only: point the barbershop-web client at APP_URL and align the admin client secret
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec keycloak bash /opt/keycloak/data/import/setup-web-client.sh
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec keycloak bash /opt/keycloak/data/import/setup-admin-client.sh
+```
+
 ### Backups
 
 The `backup` service runs `infra/backup/pg-backup.sh` and writes `./backups/barbearia-YYYYMMDD-HHMMSS.dump` every

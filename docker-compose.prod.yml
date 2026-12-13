@@ -1,0 +1,70 @@
+# Produção numa VPS com Dokploy: o Traefik do Dokploy recebe o HTTPS (Let's Encrypt) e encaminha para os serviços.
+# Subir:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Nada fica publicado em portas do host: só app (web), auth (Keycloak) e files (MinIO) passam pelo Traefik.
+# Variáveis em .env: APP_HOST, AUTH_HOST, FILES_HOST e os URLs públicos correspondentes (ver .env.example)
+
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+
+  keycloak:
+    ports: !reset []
+    environment:
+      # O Traefik termina o TLS e envia X-Forwarded-*
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      # Usado por infra/keycloak/setup-web-client.sh
+      APP_URL: ${APP_URL}
+    mem_limit: 1g
+    restart: unless-stopped
+    networks: [default, dokploy-network]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.barbershop-auth-http.rule=Host(`${AUTH_HOST}`)
+      - traefik.http.routers.barbershop-auth-http.entrypoints=web
+      - traefik.http.routers.barbershop-auth-http.middlewares=redirect-to-https@file
+      - traefik.http.routers.barbershop-auth.rule=Host(`${AUTH_HOST}`)
+      - traefik.http.routers.barbershop-auth.entrypoints=websecure
+      - traefik.http.routers.barbershop-auth.tls.certresolver=letsencrypt
+      - traefik.http.services.barbershop-auth.loadbalancer.server.port=8080
+
+  minio:
+    ports: !reset []
+    restart: unless-stopped
+    networks: [default, dokploy-network]
+    labels:
+      # Só a API S3 (links pré-assinados dos recibos); a consola fica fechada
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.barbershop-files-http.rule=Host(`${FILES_HOST}`)
+      - traefik.http.routers.barbershop-files-http.entrypoints=web
+      - traefik.http.routers.barbershop-files-http.middlewares=redirect-to-https@file
+      - traefik.http.routers.barbershop-files.rule=Host(`${FILES_HOST}`)
+      - traefik.http.routers.barbershop-files.entrypoints=websecure
+      - traefik.http.routers.barbershop-files.tls.certresolver=letsencrypt
+      - traefik.http.services.barbershop-files.loadbalancer.server.port=9000
+
+  api:
+    ports: !reset []
+    # A JVM usa 75% deste limite (JAVA_OPTS no Dockerfile)
+    mem_limit: 1g
+
+  web:
+    ports: !reset []
+    networks: [default, dokploy-network]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.barbershop-app-http.rule=Host(`${APP_HOST}`)
+      - traefik.http.routers.barbershop-app-http.entrypoints=web
+      - traefik.http.routers.barbershop-app-http.middlewares=redirect-to-https@file
+      - traefik.http.routers.barbershop-app.rule=Host(`${APP_HOST}`)
+      - traefik.http.routers.barbershop-app.entrypoints=websecure
+      - traefik.http.routers.barbershop-app.tls.certresolver=letsencrypt
+      - traefik.http.services.barbershop-app.loadbalancer.server.port=3000
+
+networks:
+  dokploy-network:
+    external: true

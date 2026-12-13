@@ -15,8 +15,9 @@ import java.time.YearMonth;
 import java.util.UUID;
 
 /**
- * Gera as despesas recorrentes no dia 1 de cada mês, para todos os tenants activos.
- * Também corre no arranque (recupera o mês se o servidor estava parado no dia 1); é idempotente.
+ * Gera as despesas recorrentes do mês, para todos os tenants activos. Corre todos os dias (é idempotente):
+ * as que ficaram por gerar por falta de saldo são criadas assim que o envelope tiver saldo.
+ * Também corre no arranque (recupera o mês se o servidor estava parado).
  */
 @Component
 class RecurringExpenseJob {
@@ -43,14 +44,18 @@ class RecurringExpenseJob {
         }
     }
 
-    @Scheduled(cron = "${app.recurring-expenses.cron:0 5 0 1 * *}", zone = "${app.zone}")
+    @Scheduled(cron = "${app.recurring-expenses.cron:0 5 0 * * *}", zone = "${app.zone}")
     void run() {
         YearMonth period = YearMonth.now(clock);
         for (UUID tenantId : users.activeTenantIds()) {
             try {
-                int created = TenantContext.callAs(tenantId, () -> service.generate(period));
-                if (created > 0) {
-                    log.info("Tenant {}: {} despesa(s) recorrente(s) criada(s) para {}", tenantId, created, period);
+                RecurringExpenseService.GenerateResult result = TenantContext.callAs(tenantId, () -> service.generate(period));
+                if (result.created() > 0) {
+                    log.info("Tenant {}: {} despesa(s) recorrente(s) criada(s) para {}", tenantId, result.created(), period);
+                }
+                if (result.skipped() > 0) {
+                    log.info("Tenant {}: {} despesa(s) recorrente(s) por gerar em {} por falta de saldo", tenantId,
+                            result.skipped(), period);
                 }
             } catch (RuntimeException e) {
                 log.error("Falha ao gerar despesas recorrentes do tenant {} para {}", tenantId, period, e);

@@ -22,19 +22,25 @@ public class RecurringExpenseService {
                                  Envelope envelope, boolean active) {
     }
 
+    /** created: despesas criadas; skipped: por gerar por falta de saldo no envelope. */
+    public record GenerateResult(int created, int skipped) {
+    }
+
     private final RecurringExpenseRepository recurring;
     private final ExpenseRepository expenses;
     private final ExpenseCategoryService categories;
     private final ExpenseService expenseService;
+    private final EnvelopeService envelopes;
     private final PeriodGuard periods;
 
     public RecurringExpenseService(RecurringExpenseRepository recurring, ExpenseRepository expenses,
                                    ExpenseCategoryService categories, ExpenseService expenseService,
-                                   PeriodGuard periods) {
+                                   EnvelopeService envelopes, PeriodGuard periods) {
         this.recurring = recurring;
         this.expenses = expenses;
         this.categories = categories;
         this.expenseService = expenseService;
+        this.envelopes = envelopes;
         this.periods = periods;
     }
 
@@ -68,24 +74,30 @@ public class RecurringExpenseService {
     /**
      * Cria as despesas do mês a partir das recorrências activas do tenant actual.
      * Idempotente: uma recorrência que já tem despesa no mês é ignorada (e há um índice único na base).
-     * @return número de despesas criadas
+     * Uma recorrência sem saldo suficiente no envelope fica por gerar e é tentada de novo na próxima execução.
      */
     @Transactional
-    public int generate(YearMonth period) {
+    public GenerateResult generate(YearMonth period) {
         if (periods.isClosed(period)) {
-            return 0;
+            return new GenerateResult(0, 0);
         }
         int created = 0;
+        int skipped = 0;
         for (RecurringExpense item : recurring.findByActiveTrue()) {
             if (expenses.existsByRecurringExpenseIdAndExpenseDateBetween(item.getId(), period.atDay(1),
                     period.atEndOfMonth())) {
+                continue;
+            }
+            // Verifica antes de criar: uma excepção dentro da transacção desfaria também as outras despesas
+            if (envelopes.available(item.getEnvelope(), item.dateIn(period)).compareTo(item.getAmount()) < 0) {
+                skipped++;
                 continue;
             }
             expenseService.create(new ExpenseService.ExpenseInput(item.getCategoryId(), item.getDescription(),
                     item.getAmount(), item.dateIn(period), item.getEnvelope()), null, item.getId());
             created++;
         }
-        return created;
+        return new GenerateResult(created, skipped);
     }
 
     private static Envelope envelopeOf(RecurringInput input, ExpenseCategory category) {

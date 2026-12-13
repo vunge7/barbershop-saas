@@ -19,6 +19,7 @@ import ao.barbershop.visits.domain.VisitItem;
 import ao.barbershop.visits.domain.VisitStatus;
 import ao.barbershop.visits.infra.CustomerRepository;
 import ao.barbershop.visits.infra.VisitRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,11 +60,13 @@ public class VisitService {
     private final AuditService audit;
     private final PeriodGuard periods;
     private final List<ProfessionalsRateProvider> rateProviders;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public VisitService(VisitRepository visits, CustomerRepository customers, ProfessionalService professionals,
                         CatalogService catalog, CurrentUserService currentUser, AuditService audit,
-                        PeriodGuard periods, List<ProfessionalsRateProvider> rateProviders, Clock clock) {
+                        PeriodGuard periods, List<ProfessionalsRateProvider> rateProviders,
+                        ApplicationEventPublisher events, Clock clock) {
         this.visits = visits;
         this.customers = customers;
         this.professionals = professionals;
@@ -72,6 +75,7 @@ public class VisitService {
         this.audit = audit;
         this.periods = periods;
         this.rateProviders = rateProviders;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -88,6 +92,7 @@ public class VisitService {
         visits.save(visit);
         VisitView view = toView(visit);
         audit.record(AUDIT_ENTITY, visit.getId(), AuditAction.CREATE, null, view);
+        events.publishEvent(new VisitsChangedEvent(periods.periodOf(visitedAt)));
         return view;
     }
 
@@ -96,6 +101,7 @@ public class VisitService {
         Visit visit = load(id);
         VisitView before = toView(visit);
         Instant visitedAt = input.visitedAt() == null ? visit.getVisitedAt() : input.visitedAt();
+        YearMonth previousPeriod = periods.periodOf(visit.getVisitedAt());
         periods.checkOpen(visit.getVisitedAt());
         periods.checkOpen(visitedAt);
         if (!input.professionalId().equals(visit.getProfessionalId())) {
@@ -107,6 +113,12 @@ public class VisitService {
                 priceItems(input.serviceIds(), visit.getItems()));
         VisitView after = toView(visit);
         audit.record(AUDIT_ENTITY, visit.getId(), AuditAction.UPDATE, before, after);
+        // Se a data mudou de mês, os dois meses ficam com receita diferente
+        events.publishEvent(new VisitsChangedEvent(previousPeriod));
+        YearMonth newPeriod = periods.periodOf(visitedAt);
+        if (!newPeriod.equals(previousPeriod)) {
+            events.publishEvent(new VisitsChangedEvent(newPeriod));
+        }
         return after;
     }
 
@@ -118,6 +130,7 @@ public class VisitService {
         visit.voidVisit(reason);
         VisitView after = toView(visit);
         audit.record(AUDIT_ENTITY, visit.getId(), AuditAction.VOID, before, after);
+        events.publishEvent(new VisitsChangedEvent(periods.periodOf(visit.getVisitedAt())));
         return after;
     }
 
@@ -174,6 +187,11 @@ public class VisitService {
             revenue.put((UUID) row[0], Money.normalize((BigDecimal) row[1]));
         }
         return revenue;
+    }
+
+    /** Receita acumulada (atendimentos COMPLETED) desde o início até ao fim do mês, para o caixa. */
+    public BigDecimal revenueUntil(YearMonth period) {
+        return Money.normalize(visits.revenueBefore(periods.startOf(period.plusMonths(1))));
     }
 
     public List<Customer> searchCustomers(String query) {

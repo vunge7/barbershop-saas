@@ -9,6 +9,7 @@ import ao.barbershop.shared.audit.AuditAction;
 import ao.barbershop.shared.audit.AuditService;
 import ao.barbershop.shared.error.BusinessRuleException;
 import ao.barbershop.shared.error.NotFoundException;
+import ao.barbershop.shared.money.Money;
 import ao.barbershop.shared.period.PeriodGuard;
 import ao.barbershop.shared.tenant.TenantContext;
 import org.slf4j.Logger;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -77,6 +79,11 @@ public class ExpenseService {
 
     public ExpenseView get(UUID id) {
         return toViews(List.of(load(id))).get(0);
+    }
+
+    /** Total pago em despesas desde o início até ao fim do mês, para o caixa. */
+    public BigDecimal totalUntil(YearMonth period) {
+        return Money.normalize(expenses.totalUntil(period.atEndOfMonth()));
     }
 
     @Transactional

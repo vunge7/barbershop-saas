@@ -56,8 +56,8 @@ app:
     client-id: barbershop-admin
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:barbershop-admin-dev}
   recurring-expenses:
-    # Dia 1 de cada mês às 00:05 (fuso app.zone)
-    cron: "0 5 0 1 * *"
+    # Todos os dias às 00:05 (fuso app.zone); idempotente, gera as que faltam no mês
+    cron: "0 5 0 * * *"
     run-on-startup: true
 
 ---

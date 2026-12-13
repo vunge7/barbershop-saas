@@ -6,6 +6,7 @@ import ao.barbershop.visits.domain.VisitStatus;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -28,4 +29,10 @@ public interface VisitRepository extends TenantRepository<Visit> {
               and v.visitedAt >= :from and v.visitedAt < :to
             group by v.professionalId""")
     List<Object[]> revenueByProfessional(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** Receita (atendimentos COMPLETED) antes de um instante; null se não houver nenhum. */
+    @Query("""
+            select sum(v.total) from Visit v
+            where v.status = ao.barbershop.visits.domain.VisitStatus.COMPLETED and v.visitedAt < :to""")
+    BigDecimal revenueBefore(@Param("to") Instant to);
 }

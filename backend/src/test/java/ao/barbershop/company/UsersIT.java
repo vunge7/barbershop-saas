@@ -1,6 +1,7 @@
 package ao.barbershop.company;
 
 import ao.barbershop.company.infra.IdentityAdmin.IdentityUser;
+import ao.barbershop.shared.audit.AuditAction;
 import ao.barbershop.shared.audit.AuditLog;
 import ao.barbershop.shared.audit.AuditService;
 import ao.barbershop.shared.security.Role;
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -61,6 +63,161 @@ class UsersIT extends ApiTest {
         return "{\"name\":\"" + name + "\",\"email\":" + (email == null ? "null" : "\"" + email + "\"")
                 + ",\"phone\":" + (phone == null ? "null" : "\"" + phone + "\"")
                 + ",\"active\":" + active + ",\"roles\":[" + roleList + "]}";
+    }
+
+    private static String newUser(String username, String password, String... roles) {
+        String roleList = String.join(",", List.of(roles).stream().map(r -> "\"" + r + "\"").toList());
+        return "{\"username\":\"" + username + "\",\"name\":\"Novo Utilizador\",\"email\":\"novo@teste.ao\""
+                + ",\"phone\":\"923555666\",\"password\":\"" + password + "\",\"roles\":[" + roleList + "]}";
+    }
+
+    private String createUser(RequestPostProcessor by, String username, String... roles) throws Exception {
+        return read(postJson("/api/v1/users", by, newUser(username, "Segredo123", roles))
+                .andExpect(status().isCreated()), "$.id");
+    }
+
+    private String authIdOf(String username) {
+        return identity.created.entrySet().stream().filter(e -> e.getValue().username().equals(username))
+                .map(Map.Entry::getKey).findFirst().orElseThrow();
+    }
+
+    private static String uniqueUsername() {
+        return "user." + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    @Test
+    void partnerCreatesUserInOwnTenantHereAndInKeycloakWithAudit() throws Exception {
+        String username = uniqueUsername();
+        String id = read(postJson("/api/v1/users", partner, newUser(username.toUpperCase(), "Segredo123", "CASHIER"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Novo Utilizador"))
+                .andExpect(jsonPath("$.email").value("novo@teste.ao"))
+                .andExpect(jsonPath("$.phone").value("923555666"))
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.roles[0]").value("CASHIER")), "$.id");
+
+        // No Keycloak: username em minúsculas, tenant de quem criou, palavra-passe inicial
+        String authId = authIdOf(username);
+        assertThat(identity.createdTenants.get(authId)).isEqualTo(tenant);
+        assertThat(identity.created.get(authId).password()).isEqualTo("Segredo123");
+        assertThat(identity.created.get(authId).roles()).containsExactly(Role.CASHIER);
+        assertThat(TenantContext.callAs(tenant, () -> auditService.history("app_user", UUID.fromString(id))))
+                .singleElement().satisfies(entry -> assertThat(entry.getAfter()).contains("Novo Utilizador"));
+
+        // No primeiro login o token traz o mesmo sub: liga-se ao utilizador criado, sem duplicar
+        assertThat(provision(TestUsers.user(tenant, authId, "CASHIER"))).hasToString(id);
+        getJson("/api/v1/users", partner).andExpect(jsonPath("$.length()").value(5));
+        // Outro tenant não o vê
+        getJson("/api/v1/users", TestUsers.partnerB())
+                .andExpect(jsonPath("$[?(@.id=='" + id + "')]").isEmpty());
+    }
+
+    @Test
+    void managerCreatesUsersButNotPartners() throws Exception {
+        createUser(manager, uniqueUsername(), "CASHIER", "PROFESSIONAL");
+
+        String username = uniqueUsername();
+        postJson("/api/v1/users", manager, newUser(username, "Segredo123", "PARTNER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Só um sócio pode criar utilizadores com o papel de sócio."));
+        assertThat(identity.created.values()).noneMatch(u -> u.username().equals(username));
+    }
+
+    @Test
+    void cashierAndProfessionalCannotCreateOrDeleteUsers() throws Exception {
+        RequestPostProcessor professional = TestUsers.user(tenant, UUID.randomUUID().toString(), "PROFESSIONAL");
+        postJson("/api/v1/users", cashier, newUser(uniqueUsername(), "Segredo123", "CASHIER"))
+                .andExpect(status().isForbidden());
+        postJson("/api/v1/users", professional, newUser(uniqueUsername(), "Segredo123", "CASHIER"))
+                .andExpect(status().isForbidden());
+        deleteJson("/api/v1/users/" + managerId, cashier).andExpect(status().isForbidden());
+        deleteJson("/api/v1/users/" + managerId, professional).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void invalidNewUserIsRejected() throws Exception {
+        postJson("/api/v1/users", partner, newUser("a b", "curta", "CASHIER"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.username").exists())
+                .andExpect(jsonPath("$.errors.password").exists());
+        postJson("/api/v1/users", partner, newUser(uniqueUsername(), "Segredo123"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.roles").exists());
+    }
+
+    @Test
+    void duplicateUsernameIsRejected() throws Exception {
+        String username = uniqueUsername();
+        createUser(partner, username, "CASHIER");
+        postJson("/api/v1/users", partner, newUser(username, "Segredo123", "CASHIER"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void keycloakFailureOnCreateLeavesNothingBehind() throws Exception {
+        String username = uniqueUsername();
+        identity.failFor = username;
+        try {
+            postJson("/api/v1/users", partner, newUser(username, "Segredo123", "CASHIER"))
+                    .andExpect(status().isBadGateway());
+        } finally {
+            identity.failFor = null;
+        }
+        getJson("/api/v1/users", partner).andExpect(jsonPath("$.length()").value(4));
+    }
+
+    @Test
+    void partnerDeletesUserWithoutHistoryHereAndInKeycloak() throws Exception {
+        String username = uniqueUsername();
+        String id = createUser(partner, username, "CASHIER");
+        String authId = authIdOf(username);
+
+        deleteJson("/api/v1/users/" + id, partner).andExpect(status().isNoContent());
+
+        getJson("/api/v1/users", partner).andExpect(jsonPath("$[?(@.id=='" + id + "')]").isEmpty());
+        assertThat(identity.deleted).contains(authId);
+        assertThat(TenantContext.callAs(tenant, () -> auditService.history("app_user", UUID.fromString(id))))
+                .extracting(AuditLog::getAction).containsExactlyInAnyOrder(AuditAction.CREATE, AuditAction.DELETE);
+    }
+
+    @Test
+    void userWithHistoryCannotBeDeleted() throws Exception {
+        // O sócio criou um utilizador, por isso tem registos na auditoria
+        createUser(partner, uniqueUsername(), "CASHIER");
+
+        deleteJson("/api/v1/users/" + partnerId, TestUsers.user(tenant, otherPartnerSub, "PARTNER"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail")
+                        .value("O utilizador tem registos associados e não pode ser removido. Desactive-o."));
+        assertThat(identity.deleted).doesNotContain(partnerSub);
+        getJson("/api/v1/users", partner).andExpect(jsonPath("$[?(@.id=='" + partnerId + "')]").isNotEmpty());
+    }
+
+    @Test
+    void managerCannotDeletePartnersAndNobodyDeletesSelf() throws Exception {
+        deleteJson("/api/v1/users/" + otherPartnerId, manager)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Só um sócio pode remover utilizadores com o papel de sócio."));
+        deleteJson("/api/v1/users/" + partnerId, partner).andExpect(status().isUnprocessableEntity());
+        assertThat(identity.deleted).doesNotContain(otherPartnerSub, partnerSub);
+    }
+
+    @Test
+    void keycloakFailureOnDeleteKeepsTheUser() throws Exception {
+        identity.failFor = cashierSub;
+        try {
+            deleteJson("/api/v1/users/" + cashierId, partner).andExpect(status().isBadGateway());
+        } finally {
+            identity.failFor = null;
+        }
+        getJson("/api/v1/users", partner).andExpect(jsonPath("$[?(@.id=='" + cashierId + "')]").isNotEmpty());
+        assertThat(TenantContext.callAs(tenant, () -> auditService.history("app_user", cashierId))).isEmpty();
+    }
+
+    @Test
+    void tenantCannotDeleteAnotherTenantsUsers() throws Exception {
+        deleteJson("/api/v1/users/" + cashierId, TestUsers.partnerB()).andExpect(status().isNotFound());
+        assertThat(identity.deleted).doesNotContain(cashierSub);
     }
 
     @Test
