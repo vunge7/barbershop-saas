@@ -40,13 +40,13 @@ export default async function MyMonthPage({ searchParams }: PageProps<"/me">) {
           </div>
         </Highlight>
       ) : (
-        <Highlight label={`A minha parte (${Number(summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} />
+        <Highlight label={`A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} />
       )}
 
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Atendimentos" value={mine?.visits ?? 0} />
         <Stat label="Total facturado" value={formatKz(mine?.total ?? 0)} />
-        {person && <Stat label={`A minha parte (${Number(summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} tone="success" />}
+        {person && <Stat label={`A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} tone="success" />}
         {person && <Stat label="Adiantamentos" value={formatKz(person.advances)} />}
       </div>
 

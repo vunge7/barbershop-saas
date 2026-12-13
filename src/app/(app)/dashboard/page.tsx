@@ -228,7 +228,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 </span>
                 <span className="text-right tabular-nums">
                   <span className="block font-semibold">{formatKz(r.total)}</span>
-                  <span className="text-muted">parte: {formatKz(r.estimatedShare)}</span>
+                  <span className="text-muted">
+                    parte ({formatPercent(r.rate ?? summary.professionalsRate)}): {formatKz(r.estimatedShare)}
+                  </span>
                 </span>
               </li>
             ))}

@@ -34,6 +34,7 @@ import {
   saveUser,
   setPartnerActive,
 } from "./actions";
+import { ProfessionalRates } from "./professional-rates";
 import { SplitTotal } from "./split-total";
 
 const TABS = [
@@ -564,18 +565,25 @@ async function Company() {
 }
 
 async function Rules() {
-  const [current, history, partners] = await Promise.all([
+  const [current, history, partners, professionals] = await Promise.all([
     query<RuleSet>("/split-rules"),
     query<RuleSet[]>("/split-rules/history"),
     query<Partner[]>("/partners"),
+    query<Professional[]>("/professionals"),
   ]);
   const label = (r: RuleSet["rules"][number]) =>
-    ({ PROFESSIONALS: "Profissionais (sobre a produção de cada um)", EXPENSES: "Envelope de despesas", RENT: "Envelope da renda" })[
-      r.destination
-    ] ?? `Sócio: ${r.partnerName}`;
-  // O formulário parte das percentagens em vigor
+    r.professionalId
+      ? `Profissional: ${r.professionalName} (percentagem própria)`
+      : (({ PROFESSIONALS: "Profissionais (base, sobre a produção de cada um)", EXPENSES: "Envelope de despesas", RENT: "Envelope da renda" })[
+          r.destination
+        ] ?? `Sócio: ${r.partnerName}`);
+  // O formulário parte das percentagens em vigor (as próprias dos profissionais ficam à parte)
   const percentOf = (destination: string, partnerId?: string) =>
-    current.rules.find((r) => r.destination === destination && (!partnerId || r.partnerId === partnerId))?.percentage ?? "";
+    current.rules.find((r) => r.destination === destination && !r.professionalId && (!partnerId || r.partnerId === partnerId))?.percentage ??
+    "";
+  const ownRates = current.rules.flatMap((r) => (r.professionalId ? [{ professionalId: r.professionalId, percentage: r.percentage }] : []));
+  // Os inactivos não podem ter percentagem própria (a API recusa)
+  const activeProfessionals = professionals.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   // Por omissão, o início do mês corrente; nunca antes do conjunto mais recente (a API recusa)
   const latest = history.reduce((max, set) => (set.validFrom && set.validFrom > max ? set.validFrom : max), "");
   const firstOfMonth = `${currentPeriod()}-01`;
@@ -610,9 +618,9 @@ async function Rules() {
         <ActionForm action={saveSplitRules} className="flex flex-col gap-3">
           <div className="divide-y divide-line">
             {row(
-              "Profissionais",
+              "Profissionais (base)",
               percentInput("PROFESSIONALS", percentOf("PROFESSIONALS"), "profissionais"),
-              "Aplicada à produção de cada profissional",
+              "Sobre a produção de cada um, para quem não tem percentagem própria",
             )}
             {activePartners.map((p) => (
               <div key={p.id}>
@@ -627,7 +635,16 @@ async function Rules() {
             <p className="text-sm text-muted">Ainda não há sócios activos. Adicione-os no separador Sócios para lhes dar uma parte.</p>
           )}
           <SplitTotal />
-          <Field label="Em vigor a partir de" hint="As percentagens têm de somar 100%. Com a mesma data, substitui o conjunto existente.">
+          <fieldset className="flex flex-col gap-2 border-t border-line pt-3">
+            <legend className="sr-only">Percentagem própria por profissional</legend>
+            <span className="font-semibold">Percentagem própria por profissional</span>
+            <span className="text-xs text-muted">
+              Para quem tem contrato diferente da base. Não entra nos 100%: o que um profissional recebe a mais sai da parte dos
+              sócios; o que recebe a menos vai para eles, na proporção das suas percentagens.
+            </span>
+            <ProfessionalRates professionals={activeProfessionals} initial={ownRates} />
+          </fieldset>
+          <Field label="Em vigor a partir de" hint="A base, os sócios, as despesas e a renda têm de somar 100%. Com a mesma data, substitui o conjunto existente.">
             <input name="validFrom" type="date" required min={latest || undefined} defaultValue={validFrom} className={inputClass} />
           </Field>
           <SubmitButton pendingText="A guardar…">Guardar divisão</SubmitButton>

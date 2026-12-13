@@ -43,7 +43,8 @@ export type Visit = {
 export type VisitSummary = {
   period: string;
   professionalsRate: string;
-  rows: { professionalId: string; professionalName: string; visits: number; total: string; estimatedShare: string }[];
+  /** rate: a percentagem deste profissional (a própria, se tiver contrato; senão a base) */
+  rows: { professionalId: string; professionalName: string; visits: number; total: string; rate?: string; estimatedShare: string }[];
   total?: string;
 };
 
@@ -167,5 +168,14 @@ export type Statement = {
 export type RuleSet = {
   validFrom?: string;
   validTo?: string;
-  rules: { id: string; destination: string; partnerId?: string; partnerName?: string; percentage: string }[];
+  /** Regra PROFESSIONALS com professionalId: percentagem própria do profissional, fora da soma dos 100% */
+  rules: {
+    id: string;
+    destination: string;
+    partnerId?: string;
+    partnerName?: string;
+    professionalId?: string;
+    professionalName?: string;
+    percentage: string;
+  }[];
 };

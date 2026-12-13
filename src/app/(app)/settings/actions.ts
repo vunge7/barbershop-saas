@@ -147,10 +147,15 @@ export async function saveSplitRules(_: ActionState, data: FormData): Promise<Ac
       ...data.getAll("partnerId").map(String).map((partnerId) => ({ destination: "PARTNER", partnerId, percentage: percent(`partner-${partnerId}`) })),
       { destination: "EXPENSES", percentage: percent("EXPENSES") },
       { destination: "RENT", percentage: percent("RENT") },
+      // Percentagens próprias (contrato) de alguns profissionais: ficam fora dos 100%
+      ...data
+        .getAll("ownProfessionalId")
+        .map(String)
+        .map((professionalId) => ({ destination: "PROFESSIONALS", professionalId, percentage: percent(`own-${professionalId}`) })),
     ].filter((rule) => filled(rule.percentage));
     await api("/split-rules", { method: "POST", json: { validFrom: text(data, "validFrom"), rules } });
-    // A divisão entra no fecho do mês e nos relatórios
-    return done("Divisão guardada.", "split-rules", "closings", "reports");
+    // A divisão entra no fecho do mês, nos relatórios e na parte estimada de cada profissional
+    return done("Divisão guardada.", "split-rules", "closings", "reports", "visits");
   });
 }
 
