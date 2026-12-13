@@ -41,7 +41,8 @@ Next.js (App Router), TypeScript, Tailwind CSS, `clsx`, server actions, `fetch` 
 - **The browser never calls the API.** Pages and server actions call it through `src/lib/api.ts` (`API_URL`) with
   the access token from the httpOnly cookies. The tenant comes from the token; never send it in a request.
 - **Caching** (Cache Components are on): pages read through `query()` (`'use cache: private'`, tagged with the first
-  path segment, kept 1 minute in the browser, never stored on the server). Server actions write through `api()` and
+  path segment, kept 5 minutes in the browser, the minimum for the data to enter the prefetched App Shell, never
+  stored on the server). The bottom menu links use `prefetch={true}` so a click shows the page without a round trip. Server actions write through `api()` and
   then call `invalidate(...)` with every resource they touched. Never put the token in a plain `use cache` scope.
   A route that reads the session must sit behind `<Suspense>` (`loading.tsx`, or the `(app)` layout's `AppFrame`).
 - **Money** arrives and is sent as a decimal `string` (Kwanza, AOA). Never do arithmetic with `number` on amounts.

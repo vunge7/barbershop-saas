@@ -21,9 +21,11 @@ export function NavLinks({ items }: { items: { href: string; label: string; icon
         {items.map((item) => {
           const on = item.href === active;
           return (
+            // prefetch completo: traz já os dados da página (cache privada), o clique abre sem esperar pelo servidor
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               aria-current={on ? "page" : undefined}
               className={clsx(
                 "flex h-12 shrink-0 items-center justify-center gap-2 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",

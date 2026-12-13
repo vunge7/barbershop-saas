@@ -5,8 +5,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   cacheLife: {
-    // Dados da sessão: o browser reutiliza-os durante 1 minuto; as Server Actions invalidam-nos com updateTag
-    session: { stale: 60, revalidate: 60, expire: 300 },
+    // Dados da sessão: o browser reutiliza-os durante 5 minutos (o mínimo para entrarem no prefetch das páginas);
+    // as Server Actions invalidam-nos logo com updateTag, por isso só se espera pelos 5 minutos quando outra pessoa altera dados
+    session: { stale: 300, revalidate: 300, expire: 3600 },
   },
   experimental: {
     // Recibos (até 4 MB, fotos já comprimidas no browser) passam pelas Server Actions; a Vercel aceita ~4,5 MB
