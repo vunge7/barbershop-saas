@@ -90,6 +90,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <CashRow label="− Despesas pagas" value={cash.expenses} />
             <CashRow label="− Adiantamentos" value={cash.advances} />
             <CashRow label="− Pagamentos a sócios e profissionais" value={cash.paidToPeople} />
+            {Number(cash.loans) > 0 && <CashRow label="+ Empréstimos recebidos" value={cash.loans} />}
+            {Number(cash.loanRepayments) > 0 && <CashRow label="− Reembolsos de empréstimos" value={cash.loanRepayments} />}
           </dl>
           <div className="mt-3 border-t border-line pt-3">
             <div className="mb-1 text-xs font-semibold text-muted">Dos quais</div>
@@ -97,6 +99,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               <CashRow label="Envelopes (despesas e renda)" value={cash.envelopes} strong />
               <CashRow label="A pagar a sócios e profissionais" value={cash.owedToPeople} strong />
             </dl>
+            {Number(cash.loansOutstanding) > 0 && (
+              <p className="mt-2 text-xs text-muted">Ainda em dívida nos empréstimos: {formatKz(cash.loansOutstanding)}.</p>
+            )}
           </div>
         </Card>
       )}
