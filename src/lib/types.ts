@@ -47,6 +47,14 @@ export type VisitSummary = {
   total?: string;
 };
 
+/** Quanto entrou por método de pagamento entre duas datas (só os métodos usados) */
+export type PaymentSummary = {
+  from: string;
+  to: string;
+  rows: { paymentMethod: string; visits: number; total: string }[];
+  total: string;
+};
+
 export type Expense = {
   id: string;
   categoryId: string;
