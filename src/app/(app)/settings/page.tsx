@@ -1,10 +1,11 @@
 import clsx from "clsx";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, EmptyState, Field, PageHeader, inputClass, pillClass } from "@/components/ui";
 import { query } from "@/lib/api";
-import { ENVELOPE_LABELS, ROLE_LABELS, formatDate, formatKz, formatPercent } from "@/lib/format";
+import { ENVELOPE_LABELS, ROLE_LABELS, currentPeriod, formatDate, formatKz, formatPercent } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 import { ROLES } from "@/lib/tokens";
 import {
@@ -29,9 +30,11 @@ import {
   saveProfessional,
   saveRecurring,
   saveService,
+  saveSplitRules,
   saveUser,
   setPartnerActive,
 } from "./actions";
+import { SplitTotal } from "./split-total";
 
 const TABS = [
   { id: "services", label: "Serviços" },
@@ -561,13 +564,75 @@ async function Company() {
 }
 
 async function Rules() {
-  const [current, history] = await Promise.all([query<RuleSet>("/split-rules"), query<RuleSet[]>("/split-rules/history")]);
+  const [current, history, partners] = await Promise.all([
+    query<RuleSet>("/split-rules"),
+    query<RuleSet[]>("/split-rules/history"),
+    query<Partner[]>("/partners"),
+  ]);
   const label = (r: RuleSet["rules"][number]) =>
     ({ PROFESSIONALS: "Profissionais (sobre a produção de cada um)", EXPENSES: "Envelope de despesas", RENT: "Envelope da renda" })[
       r.destination
     ] ?? `Sócio: ${r.partnerName}`;
+  // O formulário parte das percentagens em vigor
+  const percentOf = (destination: string, partnerId?: string) =>
+    current.rules.find((r) => r.destination === destination && (!partnerId || r.partnerId === partnerId))?.percentage ?? "";
+  // Por omissão, o início do mês corrente; nunca antes do conjunto mais recente (a API recusa)
+  const latest = history.reduce((max, set) => (set.validFrom && set.validFrom > max ? set.validFrom : max), "");
+  const firstOfMonth = `${currentPeriod()}-01`;
+  const validFrom = latest > firstOfMonth ? latest : firstOfMonth;
+  const activePartners = partners.filter((p) => p.active);
+  const percentInput = (name: string, defaultValue: string, label: string) => (
+    <input
+      name={name}
+      data-percent
+      defaultValue={defaultValue}
+      inputMode="decimal"
+      placeholder="0"
+      className={clsx(inputClass, "w-24 text-right")}
+      aria-label={`Percentagem: ${label}`}
+    />
+  );
+  const row = (label: string, input: ReactNode, hint?: string) => (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <span>
+        <span className="block">{label}</span>
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+      <span className="flex items-center gap-1.5">
+        {input}
+        <span className="text-muted">%</span>
+      </span>
+    </div>
+  );
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <Card title={current.rules.length === 0 ? "Definir divisão" : "Alterar divisão"} className="order-1">
+        <ActionForm action={saveSplitRules} className="flex flex-col gap-3">
+          <div className="divide-y divide-line">
+            {row(
+              "Profissionais",
+              percentInput("PROFESSIONALS", percentOf("PROFESSIONALS"), "profissionais"),
+              "Aplicada à produção de cada profissional",
+            )}
+            {activePartners.map((p) => (
+              <div key={p.id}>
+                <input type="hidden" name="partnerId" value={p.id} />
+                {row(`Sócio: ${p.name}`, percentInput(`partner-${p.id}`, percentOf("PARTNER", p.id), p.name))}
+              </div>
+            ))}
+            {row("Envelope de despesas", percentInput("EXPENSES", percentOf("EXPENSES"), "despesas"))}
+            {row("Envelope da renda", percentInput("RENT", percentOf("RENT"), "renda"))}
+          </div>
+          {activePartners.length === 0 && (
+            <p className="text-sm text-muted">Ainda não há sócios activos. Adicione-os no separador Sócios para lhes dar uma parte.</p>
+          )}
+          <SplitTotal />
+          <Field label="Em vigor a partir de" hint="As percentagens têm de somar 100%. Com a mesma data, substitui o conjunto existente.">
+            <input name="validFrom" type="date" required min={latest || undefined} defaultValue={validFrom} className={inputClass} />
+          </Field>
+          <SubmitButton pendingText="A guardar…">Guardar divisão</SubmitButton>
+        </ActionForm>
+      </Card>
       <Card title="Regras em vigor">
         {current.rules.length === 0 ? (
           <EmptyState>Não há regras em vigor.</EmptyState>
@@ -585,7 +650,8 @@ async function Rules() {
           </>
         )}
       </Card>
-      <Card title="Histórico">
+      <Card title="Histórico" className="order-2 lg:col-span-2">
+        {history.length === 0 && <EmptyState>Sem histórico.</EmptyState>}
         <ul className="divide-y divide-line text-sm">
           {history.map((set) => (
             <li key={set.validFrom} className="py-2">
