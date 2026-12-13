@@ -1,6 +1,6 @@
 import { PeriodNav } from "@/components/period-nav";
 import { Badge, Card, EmptyState, Highlight, PageHeader, Stat } from "@/components/ui";
-import { api } from "@/lib/api";
+import { query } from "@/lib/api";
 import { currentPeriod, formatDate, formatKz, formatTime, isPeriod, STATUS_LABELS } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 import type { Statement, Visit, VisitSummary } from "@/lib/types";
@@ -13,9 +13,9 @@ export default async function MyMonthPage({ searchParams }: PageProps<"/me">) {
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
   const [summary, visits, statement] = await Promise.all([
-    api<VisitSummary>(`/visits/summary?period=${period}`),
-    api<Visit[]>(`/visits?from=${period}-01&to=${period}-${lastDay}&status=COMPLETED`),
-    api<Statement>(`/closings/${period}/my-statement`).catch(() => null),
+    query<VisitSummary>(`/visits/summary?period=${period}`),
+    query<Visit[]>(`/visits?from=${period}-01&to=${period}-${lastDay}&status=COMPLETED`),
+    query<Statement>(`/closings/${period}/my-statement`).catch(() => null),
   ]);
   const mine = summary.rows[0];
   const person = statement?.people[0];

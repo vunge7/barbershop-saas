@@ -40,6 +40,10 @@ Next.js (App Router), TypeScript, Tailwind CSS, `clsx`, server actions, `fetch` 
 
 - **The browser never calls the API.** Pages and server actions call it through `src/lib/api.ts` (`API_URL`) with
   the access token from the httpOnly cookies. The tenant comes from the token; never send it in a request.
+- **Caching** (Cache Components are on): pages read through `query()` (`'use cache: private'`, tagged with the first
+  path segment, kept 1 minute in the browser, never stored on the server). Server actions write through `api()` and
+  then call `invalidate(...)` with every resource they touched. Never put the token in a plain `use cache` scope.
+  A route that reads the session must sit behind `<Suspense>` (`loading.tsx`, or the `(app)` layout's `AppFrame`).
 - **Money** arrives and is sent as a decimal `string` (Kwanza, AOA). Never do arithmetic with `number` on amounts.
 - **Roles** (Keycloak realm roles): `PARTNER`, `MANAGER`, `CASHIER`, `PROFESSIONAL`. Hide what a role cannot use;
   the API enforces the same rules. `PROFESSIONAL` only sees their own visits and amounts.

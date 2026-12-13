@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
 
@@ -30,7 +30,7 @@ export function NavLinks({ items }: { items: { href: string; label: string; icon
                 on ? "bg-brand px-4 text-white" : "w-12 text-white/60 hover:text-white",
               )}
             >
-              <Icon name={item.icon} className="size-[22px] shrink-0" />
+              <NavIcon name={item.icon} />
               {/* Em ecrãs estreitos o nome fica só para leitores de ecrã */}
               <span className={on ? "text-sm font-semibold max-[399px]:sr-only" : "sr-only"}>{item.label}</span>
             </Link>
@@ -39,4 +39,11 @@ export function NavLinks({ items }: { items: { href: string; label: string; icon
       </div>
     </nav>
   );
+}
+
+/** Ícone que pulsa enquanto a página clicada ainda não chegou (rede lenta, antes do prefetch acabar) */
+function NavIcon({ name }: { name: IconName }) {
+  const { pending } = useLinkStatus();
+  // O atraso evita piscar quando a navegação é rápida
+  return <Icon name={name} className={clsx("size-[22px] shrink-0", pending && "animate-pulse [animation-delay:100ms] text-white")} />;
 }

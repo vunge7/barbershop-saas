@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { PeriodNav } from "@/components/period-nav";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Badge, Card, EmptyState, Highlight, PageHeader, Stat } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { ApiError, query } from "@/lib/api";
 import {
   currentPeriod,
   ENVELOPE_LABELS,
@@ -31,18 +31,18 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const period = isPeriod(raw) ? raw : currentPeriod();
   const isPartner = hasRole(session, "PARTNER");
 
-  let closing: Closing | null = null;
-  let error: string | null = null;
-  try {
-    closing = await api<Closing>(`/closings/${period}`);
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    error = e.message;
-  }
-  const [summary, myPartner, cash] = await Promise.all([
-    api<VisitSummary>(`/visits/summary?period=${period}`),
-    isPartner ? api<Partner>("/partners/me").catch(() => null) : Promise.resolve(null),
-    api<CashReport>(`/reports/cash?period=${period}`).catch(() => null),
+  // Tudo em paralelo: o erro da API no fecho mostra-se na página, os outros erros sobem
+  const [{ closing, error }, summary, myPartner, cash] = await Promise.all([
+    query<Closing>(`/closings/${period}`).then(
+      (closing): { closing: Closing | null; error: string | null } => ({ closing, error: null }),
+      (e) => {
+        if (!(e instanceof ApiError)) throw e;
+        return { closing: null, error: e.message };
+      },
+    ),
+    query<VisitSummary>(`/visits/summary?period=${period}`),
+    isPartner ? query<Partner>("/partners/me").catch(() => null) : Promise.resolve(null),
+    query<CashReport>(`/reports/cash?period=${period}`).catch(() => null),
   ]);
 
   const status = closing?.status;

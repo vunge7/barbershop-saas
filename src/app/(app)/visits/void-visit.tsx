@@ -3,11 +3,17 @@
 import { useActionState, useState } from "react";
 import { buttonClass, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { notify } from "@/components/toaster";
+import type { ActionState } from "@/lib/api";
 import { voidVisit } from "./actions";
 
 export function VoidVisit({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
-  const [state, formAction] = useActionState(voidVisit, {});
+  const [, formAction] = useActionState(async (previous: ActionState, formData: FormData): Promise<ActionState> => {
+    const result = await voidVisit(previous, formData);
+    notify(result);
+    return result;
+  }, {});
   if (!open) {
     return (
       <button className={buttonClass("ghost", "sm")} onClick={() => setOpen(true)}>
@@ -25,7 +31,6 @@ export function VoidVisit({ id }: { id: string }) {
       <button type="button" className={buttonClass("ghost", "sm")} onClick={() => setOpen(false)}>
         Cancelar
       </button>
-      {state.error && <span className="text-xs text-red-600 dark:text-red-400">{state.error}</span>}
     </form>
   );
 }

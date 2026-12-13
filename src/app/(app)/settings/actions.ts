@@ -1,22 +1,21 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { api, runAction, type ActionState } from "@/lib/api";
+import { api, invalidate, runAction, type ActionState, type Tag } from "@/lib/api";
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 const money = (data: FormData, key: string) => text(data, key).replace(/\s/g, "").replace(",", ".");
 const optional = (value: string) => (value === "" ? null : value);
 
-function done(message: string) {
-  revalidatePath("/settings");
+function done(message: string, ...tags: Tag[]) {
+  invalidate(...tags);
   return message;
 }
 
 export async function saveCompany(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api("/company", { method: "PUT", json: { businessType: text(data, "businessType") } });
-    // A aparência está no layout da app: revalida tudo
-    revalidatePath("/", "layout");
+    // A aparência está no layout da app, que lê /me
+    invalidate("me");
     return "Aparência guardada.";
   });
 }
@@ -24,14 +23,14 @@ export async function saveCompany(_: ActionState, data: FormData): Promise<Actio
 export async function createPartner(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api("/partners", { method: "POST", json: { userId: text(data, "userId") } });
-    return done("Sócio adicionado.");
+    return done("Sócio adicionado.", "partners", "closings");
   });
 }
 
 export async function setPartnerActive(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/partners/${text(data, "id")}`, { method: "PUT", json: { active: text(data, "active") === "true" } });
-    return done("Sócio actualizado.");
+    return done("Sócio actualizado.", "partners", "closings");
   });
 }
 
@@ -49,14 +48,14 @@ export async function createUser(_: ActionState, data: FormData): Promise<Action
         roles: data.getAll("roles").map(String),
       },
     });
-    return done("Utilizador criado. No primeiro login terá de definir uma nova palavra-passe.");
+    return done("Utilizador criado. No primeiro login terá de definir uma nova palavra-passe.", "users", "professionals");
   });
 }
 
 export async function deleteUser(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/users/${text(data, "id")}`, { method: "DELETE" });
-    return done("Utilizador removido.");
+    return done("Utilizador removido.", "users", "professionals");
   });
 }
 
@@ -72,7 +71,7 @@ export async function saveUser(_: ActionState, data: FormData): Promise<ActionSt
         roles: data.getAll("roles").map(String),
       },
     });
-    return done("Utilizador actualizado. Os papéis novos valem a partir da próxima entrada (ou em até 15 minutos).");
+    return done("Utilizador actualizado. Os papéis novos valem a partir da próxima entrada (ou em até 15 minutos).", "users", "professionals", "me");
   });
 }
 
@@ -88,7 +87,7 @@ export async function saveProfessional(_: ActionState, data: FormData): Promise<
         active: data.has("active") ? text(data, "active") === "true" : true,
       },
     });
-    return done(id ? "Profissional actualizado." : "Profissional adicionado.");
+    return done(id ? "Profissional actualizado." : "Profissional adicionado.", "professionals");
   });
 }
 
@@ -106,7 +105,7 @@ export async function saveService(_: ActionState, data: FormData): Promise<Actio
         active: data.has("active") ? text(data, "active") === "true" : true,
       },
     });
-    return done(id ? "Serviço actualizado." : "Serviço adicionado.");
+    return done(id ? "Serviço actualizado." : "Serviço adicionado.", "services");
   });
 }
 
@@ -116,7 +115,7 @@ export async function createCategory(_: ActionState, data: FormData): Promise<Ac
       method: "POST",
       json: { name: text(data, "name"), type: text(data, "type"), defaultEnvelope: text(data, "defaultEnvelope") },
     });
-    return done("Categoria adicionada.");
+    return done("Categoria adicionada.", "expense-categories");
   });
 }
 
@@ -134,17 +133,17 @@ export async function saveRecurring(_: ActionState, data: FormData): Promise<Act
         active: data.has("active") ? text(data, "active") === "true" : true,
       },
     });
-    return done(id ? "Despesa recorrente actualizada." : "Despesa recorrente adicionada.");
+    return done(id ? "Despesa recorrente actualizada." : "Despesa recorrente adicionada.", "recurring-expenses");
   });
 }
 
 export async function generateRecurring(): Promise<ActionState> {
   return runAction(async () => {
     const result = await api<{ created: number; skipped: number }>("/recurring-expenses/generate", { method: "POST" });
-    revalidatePath("/expenses");
+    invalidate("expenses", "envelopes", "reports", "closings");
     // As que não têm saldo no envelope ficam por gerar e são tentadas de novo todos os dias
     const skipped = result.skipped > 0 ? ` ${result.skipped} por gerar por falta de saldo no envelope.` : "";
-    if (result.created === 0 && result.skipped === 0) return done("Nada a gerar: as despesas deste mês já existem.");
-    return done(`${result.created} despesa(s) criada(s).${skipped}`);
+    if (result.created === 0 && result.skipped === 0) return done("Nada a gerar: as despesas deste mês já existem.", "recurring-expenses");
+    return done(`${result.created} despesa(s) criada(s).${skipped}`, "recurring-expenses");
   });
 }

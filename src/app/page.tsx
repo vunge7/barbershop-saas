@@ -6,6 +6,9 @@ import { getSession, homeFor } from "@/lib/session";
 // Barra de estado escura, a condizer com o fundo do ecrã de entrada
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#1d1d21" };
 
+// Lê a sessão para redireccionar quem já entrou: bloqueia no servidor em vez de mostrar a entrada por um instante
+export const instant = false;
+
 export default async function Home({ searchParams }: PageProps<"/">) {
   const session = await getSession();
   if (session) redirect(homeFor(session));

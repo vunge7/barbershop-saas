@@ -1,7 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { api, ApiError, runAction, type ActionState } from "@/lib/api";
+import { api, ApiError, invalidate, runAction, type ActionState } from "@/lib/api";
 import { periodLabel } from "@/lib/format";
 import type { Expense, ExpenseCategory } from "@/lib/types";
 
@@ -44,18 +43,18 @@ async function saveExpense(formData: FormData, description: string, success: str
     } catch (error) {
       // A despesa já ficou registada; só o recibo falhou
       if (!(error instanceof ApiError)) throw error;
-      revalidatePath("/expenses");
+      invalidate("expenses", "envelopes", "reports", "closings");
       return `${success.slice(0, -1)}, mas o recibo não foi aceite: ${error.message}`;
     }
   }
-  revalidatePath("/expenses");
+  invalidate("expenses", "envelopes", "reports", "closings");
   return success;
 }
 
 export async function deleteExpense(_: ActionState, formData: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/expenses/${String(formData.get("id"))}`, { method: "DELETE" });
-    revalidatePath("/expenses");
+    invalidate("expenses", "envelopes", "reports", "closings");
     return "Despesa apagada.";
   });
 }

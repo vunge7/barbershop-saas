@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { Badge, Card, EmptyState, Highlight, PageHeader, buttonClass, inputClass } from "@/components/ui";
-import { api } from "@/lib/api";
+import { query } from "@/lib/api";
 import { formatKz, formatTime, isDate, PAYMENT_LABELS, today } from "@/lib/format";
 import { hasRole, requireSession } from "@/lib/session";
 import type { Visit } from "@/lib/types";
@@ -11,7 +11,7 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
   const session = await requireSession(["PARTNER", "MANAGER", "CASHIER"]);
   const { date: rawDate } = await searchParams;
   const date = isDate(rawDate) ? rawDate : today();
-  const visits = await api<Visit[]>(`/visits?from=${date}&to=${date}`);
+  const visits = await query<Visit[]>(`/visits?from=${date}&to=${date}`);
   const completed = visits.filter((v) => v.status === "COMPLETED");
   const total = completed.reduce((sum, v) => sum + Number(v.total), 0);
   const canVoid = hasRole(session, "PARTNER", "MANAGER");

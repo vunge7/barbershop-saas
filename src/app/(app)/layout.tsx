@@ -1,6 +1,9 @@
+import { Suspense, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icons";
+import { AppShellSkeleton } from "@/components/page-skeleton";
+import { Toaster } from "@/components/toaster";
 import { iconButtonClass } from "@/components/ui";
-import { api } from "@/lib/api";
+import { query } from "@/lib/api";
 import { hasRole, requireSession, type Session } from "@/lib/session";
 import { lookOf, type Me } from "@/lib/types";
 import { NavLinks } from "./nav-links";
@@ -33,9 +36,18 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-export default async function AppLayout({ children }: LayoutProps<"/">) {
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  // O que depende da sessão chega por streaming; até lá mostra-se o esqueleto (a parte estática da rota)
+  return (
+    <Suspense fallback={<AppShellSkeleton />}>
+      <AppFrame>{children}</AppFrame>
+    </Suspense>
+  );
+}
+
+async function AppFrame({ children }: { children: ReactNode }) {
   const session = await requireSession();
-  const me = await api<Me>("/me");
+  const me = await query<Me>("/me");
   const items = navFor(session);
 
   return (
@@ -61,6 +73,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       {/* Espaço em baixo para o menu flutuante não tapar o conteúdo */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">{children}</main>
       <NavLinks items={items} />
+      <Toaster />
     </div>
   );
 }

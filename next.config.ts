@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // App totalmente autenticada: cada página lê a sessão no pedido, por isso não usamos Cache Components
-  cacheComponents: false,
+  // App autenticada: as leituras da API ficam em cache privada por sessão (só no browser), ver query() em src/lib/api.ts
+  cacheComponents: true,
+  partialPrefetching: true,
+  cacheLife: {
+    // Dados da sessão: o browser reutiliza-os durante 1 minuto; as Server Actions invalidam-nos com updateTag
+    session: { stale: 60, revalidate: 60, expire: 300 },
+  },
   experimental: {
     // Recibos (até 4 MB, fotos já comprimidas no browser) passam pelas Server Actions; a Vercel aceita ~4,5 MB
     serverActions: { bodySizeLimit: "4.5mb" },
