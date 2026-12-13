@@ -100,7 +100,7 @@ services:
     restart: unless-stopped
 
   backup:
-    # Cópia diária com pg_dump para ./backups (ver infra/backup/pg-backup.sh)
+    # Cópia diária com pg_dump para BACKUP_DIR, por omissão ./backups (ver infra/backup/pg-backup.sh)
     # Cópia imediata: docker compose run --rm backup once
     image: postgres:16
     entrypoint: ["sh", "/scripts/pg-backup.sh"]
@@ -115,7 +115,7 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
     volumes:
       - ./infra/backup:/scripts:ro
-      - ./backups:/backups
+      - ${BACKUP_DIR:-./backups}:/backups
     depends_on:
       postgres:
         condition: service_healthy

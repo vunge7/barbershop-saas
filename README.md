@@ -91,46 +91,42 @@ add the new redirect URI to the `barbershop-web` client in Keycloak.
 `docker-compose.prod.yml` puts the stack behind Dokploy's Traefik (HTTPS with Let's Encrypt) and publishes no
 host ports. Only `web` (`APP_HOST`), `keycloak` (`AUTH_HOST`) and the MinIO S3 API (`FILES_HOST`) are routed.
 
+The stack is a Dokploy **Compose** app that deploys `main` from GitHub on every push. To release, merge into `main`
+and push; follow the build in the app's **Deployments** tab.
+
+| Dokploy field | Value |
+| --- | --- |
+| App Name | `barbershop` exactly (it is the Compose project name, so the volumes are `barbershop_pgdata`, ...) |
+| Provider / branch | GitHub, `vunge7/barbershop-saas`, `main`, Auto Deploy on |
+| Compose Path | `./docker-compose.yml` |
+| Advanced → Command | `compose -p barbershop -f ./docker-compose.yml -f ./docker-compose.prod.yml up -d --build --remove-orphans` |
+| Environment | the production `.env` (strong passwords, `https://` URLs, `*_HOST` names) plus `BACKUP_DIR=../files/backups` |
+| Domains / Isolated Deployments | none / off: routing comes from the labels in `docker-compose.prod.yml` |
+
+Dokploy clones the repository into `/etc/dokploy/compose/barbershop/code` and wipes that folder on every deploy, so
+anything that must persist lives in named volumes or in `../files`. The commands below run from that `code` folder.
+
 ```bash
-# on the server, in the project folder, with a .env holding strong passwords, https:// URLs and *_HOST names
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-# first start only: point the barbershop-web client at APP_URL and align the admin client secret
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec keycloak bash /opt/keycloak/data/import/setup-web-client.sh
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec keycloak bash /opt/keycloak/data/import/setup-admin-client.sh
+cd /etc/dokploy/compose/barbershop/code
+alias dc='docker compose -p barbershop -f docker-compose.yml -f docker-compose.prod.yml'
+# first start on empty volumes only: point the barbershop-web client at APP_URL and align the admin client secret
+dc exec keycloak bash /opt/keycloak/data/import/setup-web-client.sh
+dc exec keycloak bash /opt/keycloak/data/import/setup-admin-client.sh
 ```
 
-### Automatic updates from GitHub
-
-The server folder `/opt/barbershop` is a clone of this repository. The systemd timer `barbershop-deploy.timer` runs
-`infra/deploy/auto-deploy.sh` two minutes after each run ends: when `main` has a new commit, it checks it out and
-runs the production `docker compose ... up -d --build`. To release, merge into `main` and push. `.env` and
-`backups/` are not in git and are left alone. If a build fails, the stack that was running stays up and that commit
-is not retried; push a fix or rebuild it with `--force`.
-
-```bash
-# one-time install on the server (as root)
-git clone https://github.com/vunge7/barbershop-saas.git /opt/barbershop   # then create /opt/barbershop/.env
-cp /opt/barbershop/infra/deploy/barbershop-deploy.{service,timer} /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now barbershop-deploy.timer
-
-journalctl -u barbershop-deploy -f                   # follow deploys
-systemctl start barbershop-deploy                    # check now instead of waiting
-bash /opt/barbershop/infra/deploy/auto-deploy.sh --force   # rebuild the latest commit of main
-```
-
-The timer only rebuilds images. Keycloak realm changes in `infra/keycloak/realm-barbershop.json` are imported only
-on a fresh `kcdata` volume, so apply them in the admin console or with the setup scripts. If the unit files in
-`infra/deploy/` change, copy them again and run `systemctl daemon-reload`.
+Keycloak realm changes in `infra/keycloak/realm-barbershop.json` are imported only on a fresh `kcdata` volume, so
+apply them in the admin console or with the setup scripts.
 
 ### Backups
 
-The `backup` service runs `infra/backup/pg-backup.sh` and writes `./backups/barbearia-YYYYMMDD-HHMMSS.dump` every
-day at `BACKUP_TIME` in `TZ` (default 02:00, Africa/Luanda), keeping `BACKUP_RETENTION_DAYS` days (default 14).
+The `backup` service runs `infra/backup/pg-backup.sh` and writes `barbearia-YYYYMMDD-HHMMSS.dump` into `BACKUP_DIR`
+(default `./backups`; `/etc/dokploy/compose/barbershop/files/backups` in production) every day at `BACKUP_TIME` in
+`TZ` (default 02:00, Africa/Luanda), keeping `BACKUP_RETENTION_DAYS` days (default 14).
 
 ```bash
-docker compose run --rm backup once                          # backup now
+docker compose run --rm backup once                          # backup now (in production: dc run --rm backup once)
 docker compose run --rm --entrypoint pg_restore backup \
   --clean --if-exists -d barbearia /backups/<file>.dump       # restore
 ```
 
-Copy `./backups` off the server regularly: a backup on the same disk does not survive a disk failure.
+Copy the backups off the server regularly: a backup on the same disk does not survive a disk failure.
