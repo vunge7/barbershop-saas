@@ -30,7 +30,7 @@ export async function createVisit(_: ActionState, formData: FormData): Promise<A
     });
     // O atendimento já ficou registado mesmo que a foto falhe; pode ser anexada depois na lista
     const error = receipt && (await uploadReceipt(`/visits/${visit.id}/receipt`, receipt));
-    invalidate("visits", "closings", "reports");
+    invalidate("visits", "closings", "reports", "cash-sessions");
     const done = `Atendimento registado: ${visit.professionalName}, ${formatKz(visit.total)}`;
     return error ? `${done}, mas a foto não foi aceite: ${error}` : `${done}.`;
   });
@@ -42,7 +42,7 @@ export async function attachVisitReceipt(_: ActionState, formData: FormData): Pr
   if (!receipt) return { error: NO_RECEIPT };
   return runAction(async () => {
     await sendReceipt(`/visits/${String(formData.get("id"))}/receipt`, receipt);
-    invalidate("visits");
+    invalidate("visits", "cash-sessions");
     return "Comprovativo anexado.";
   });
 }
@@ -53,7 +53,7 @@ export async function voidVisit(_: ActionState, formData: FormData): Promise<Act
   if (!reason) return { error: "Indique o motivo da anulação." };
   return runAction(async () => {
     await api(`/visits/${id}/void`, { method: "POST", json: { reason } });
-    invalidate("visits", "closings", "reports");
+    invalidate("visits", "closings", "reports", "cash-sessions");
     return "Atendimento anulado.";
   });
 }

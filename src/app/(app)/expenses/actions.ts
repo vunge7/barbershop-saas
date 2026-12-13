@@ -39,11 +39,12 @@ async function saveExpense(formData: FormData, receipt: File, description: strin
       description,
       amount: String(formData.get("amount") ?? "").replace(/\s/g, "").replace(",", "."),
       expenseDate: String(formData.get("expenseDate") ?? ""),
+      inCash: formData.get("inCash") === "true",
     },
   });
   // A despesa já ficou registada mesmo que o recibo falhe; pode ser anexado depois na lista
   const error = await uploadReceipt(`/expenses/${expense.id}/receipt`, receipt);
-  invalidate("expenses", "envelopes", "reports", "closings");
+  invalidate("expenses", "envelopes", "reports", "closings", "cash-sessions");
   return error ? `${success.slice(0, -1)}, mas o recibo não foi aceite: ${error}` : success;
 }
 
@@ -53,7 +54,7 @@ export async function attachExpenseReceipt(_: ActionState, formData: FormData): 
   if (!receipt) return { error: NO_RECEIPT };
   return runAction(async () => {
     await sendReceipt(`/expenses/${String(formData.get("id"))}/receipt`, receipt);
-    invalidate("expenses");
+    invalidate("expenses", "cash-sessions");
     return "Recibo anexado.";
   });
 }
@@ -61,7 +62,7 @@ export async function attachExpenseReceipt(_: ActionState, formData: FormData): 
 export async function deleteExpense(_: ActionState, formData: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/expenses/${String(formData.get("id"))}`, { method: "DELETE" });
-    invalidate("expenses", "envelopes", "reports", "closings");
+    invalidate("expenses", "envelopes", "reports", "closings", "cash-sessions");
     return "Despesa apagada.";
   });
 }

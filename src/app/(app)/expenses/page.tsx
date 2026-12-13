@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { AttachReceipt } from "@/components/attach-receipt";
 import { PeriodNav } from "@/components/period-nav";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Card, EmptyState, Field, Highlight, PageHeader, Stat, fileInputClass, inputClass, pillClass } from "@/components/ui";
+import { Badge, Card, EmptyState, Field, Highlight, InCashField, PageHeader, Stat, fileInputClass, inputClass, pillClass } from "@/components/ui";
 import { query } from "@/lib/api";
 import { currentPeriod, ENVELOPE_LABELS, formatDate, formatKz, isPeriod, periodEnd, periodLabel, today } from "@/lib/format";
 import { requireSession } from "@/lib/session";
@@ -111,6 +111,7 @@ function OtherExpenses({ categories, expenses, available }: { categories: Expens
             <Field label="Recibo (foto ou PDF)">
               <input name="receipt" type="file" accept="image/*,application/pdf" capture="environment" required className={fileInputClass} />
             </Field>
+            <InCashField label="Paga em numerário" hint="Sai da gaveta do caixa do dia." defaultChecked />
             <div className="sm:col-span-2">
               <SubmitButton className="w-full sm:w-auto">Registar despesa</SubmitButton>
             </div>
@@ -193,6 +194,7 @@ function Bills({ period, categories, expenses, available }: { period: string; ca
           <Field label="Recibo (foto ou PDF)">
             <input name="receipt" type="file" accept="image/*,application/pdf" capture="environment" required className={fileInputClass} />
           </Field>
+          <InCashField label="Paga em numerário" hint="Deixe por marcar se foi por transferência." />
           <div className="sm:col-span-2">
             <SubmitButton className="w-full sm:w-auto">Registar pagamento</SubmitButton>
           </div>
@@ -219,6 +221,7 @@ function ExpenseList({ expenses, empty }: { expenses: Expense[]; empty: string }
               <span>· {e.categoryName}</span>
               <Badge tone={e.envelope === "RENT" ? "info" : "neutral"}>{ENVELOPE_LABELS[e.envelope]}</Badge>
               {e.recurringExpenseId && <Badge>Recorrente</Badge>}
+              {e.inCash && <Badge>Numerário</Badge>}
               {e.hasReceipt && (
                 <a href={`/expenses/${e.id}/receipt`} target="_blank" rel="noopener" className="font-semibold text-brand underline-offset-2 hover:underline">
                   Ver recibo

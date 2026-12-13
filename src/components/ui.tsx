@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
+import { formatKz } from "@/lib/format";
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -145,4 +146,27 @@ export function Field({ label, error, children, hint }: { label: string; error?:
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="py-8 text-center text-sm text-muted">{children}</p>;
+}
+
+/** Opção "Em numerário": o movimento entra ou sai da gaveta do caixa do dia (envia inCash=true) */
+export function InCashField({ label = "Em numerário", hint, defaultChecked }: { label?: string; hint?: string; defaultChecked?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-field px-4 py-3 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
+      <input type="checkbox" name="inCash" value="true" defaultChecked={defaultChecked} className="size-5 shrink-0 accent-brand" />
+      <span>
+        <span className="block font-semibold">{label}</span>
+        <span className="block text-xs text-muted">{hint ?? "Conta na gaveta do caixa do dia."}</span>
+      </span>
+    </label>
+  );
+}
+
+/** Linha de uma conta (rótulo e valor em Kz); valores negativos a vermelho */
+export function CashRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-muted">{label}</dt>
+      <dd className={clsx(strong && "font-semibold", Number(value) < 0 && "text-red-600 dark:text-red-400")}>{formatKz(value)}</dd>
+    </div>
+  );
 }

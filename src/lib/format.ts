@@ -36,6 +36,12 @@ export function currentPeriod(): string {
   return today().slice(0, 7);
 }
 
+/** "YYYY-MM-DD" mais n dias */
+export function shiftDate(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
 export function shiftPeriod(period: string, months: number): string {
   const [year, month] = period.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1 + months, 1));
@@ -83,6 +89,13 @@ export const ROLE_LABELS: Record<string, string> = {
   MANAGER: "Gerente",
   CASHIER: "Caixa",
   PROFESSIONAL: "Profissional",
+};
+
+/** Estado do caixa de um dia */
+export const CASH_STATUS_LABELS: Record<string, string> = {
+  NOT_OPENED: "Por abrir",
+  OPEN: "Aberto",
+  CLOSED: "Fechado",
 };
 
 export const STATUS_LABELS: Record<string, string> = {
