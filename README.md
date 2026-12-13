@@ -99,6 +99,29 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec keycloak ba
 docker compose -f docker-compose.yml -f docker-compose.prod.yml exec keycloak bash /opt/keycloak/data/import/setup-admin-client.sh
 ```
 
+### Automatic updates from GitHub
+
+The server folder `/opt/barbershop` is a clone of this repository. The systemd timer `barbershop-deploy.timer` runs
+`infra/deploy/auto-deploy.sh` two minutes after each run ends: when `main` has a new commit, it checks it out and
+runs the production `docker compose ... up -d --build`. To release, merge into `main` and push. `.env` and
+`backups/` are not in git and are left alone. If a build fails, the stack that was running stays up and that commit
+is not retried; push a fix or rebuild it with `--force`.
+
+```bash
+# one-time install on the server (as root)
+git clone https://github.com/vunge7/barbershop-saas.git /opt/barbershop   # then create /opt/barbershop/.env
+cp /opt/barbershop/infra/deploy/barbershop-deploy.{service,timer} /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now barbershop-deploy.timer
+
+journalctl -u barbershop-deploy -f                   # follow deploys
+systemctl start barbershop-deploy                    # check now instead of waiting
+bash /opt/barbershop/infra/deploy/auto-deploy.sh --force   # rebuild the latest commit of main
+```
+
+The timer only rebuilds images. Keycloak realm changes in `infra/keycloak/realm-barbershop.json` are imported only
+on a fresh `kcdata` volume, so apply them in the admin console or with the setup scripts. If the unit files in
+`infra/deploy/` change, copy them again and run `systemctl daemon-reload`.
+
 ### Backups
 
 The `backup` service runs `infra/backup/pg-backup.sh` and writes `./backups/barbearia-YYYYMMDD-HHMMSS.dump` every

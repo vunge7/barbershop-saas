@@ -1,0 +1,15 @@
+# Atualiza a produção a partir do GitHub (ver auto-deploy.sh). Ativado por barbershop-deploy.timer.
+# Instalar: ver "Automatic updates from GitHub" no README.md
+[Unit]
+Description=Barbershop: atualizar a partir do GitHub
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=DEPLOY_BRANCH=main
+StateDirectory=barbershop-deploy
+ExecStart=/bin/bash /opt/barbershop/infra/deploy/auto-deploy.sh
+# Construir a API (Maven) e o web (Next.js) pode demorar vários minutos
+TimeoutStartSec=45min
