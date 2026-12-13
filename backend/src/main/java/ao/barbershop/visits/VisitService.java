@@ -3,6 +3,7 @@ package ao.barbershop.visits;
 import ao.barbershop.catalog.CatalogService;
 import ao.barbershop.catalog.ServiceSummary;
 import ao.barbershop.company.CurrentUserService;
+import ao.barbershop.company.UserService;
 import ao.barbershop.professionals.ProfessionalService;
 import ao.barbershop.professionals.ProfessionalSummary;
 import ao.barbershop.shared.audit.AuditAction;
@@ -57,6 +58,7 @@ public class VisitService {
     private final ProfessionalService professionals;
     private final CatalogService catalog;
     private final CurrentUserService currentUser;
+    private final UserService users;
     private final AuditService audit;
     private final PeriodGuard periods;
     private final List<ProfessionalsRateProvider> rateProviders;
@@ -64,7 +66,7 @@ public class VisitService {
     private final Clock clock;
 
     public VisitService(VisitRepository visits, CustomerRepository customers, ProfessionalService professionals,
-                        CatalogService catalog, CurrentUserService currentUser, AuditService audit,
+                        CatalogService catalog, CurrentUserService currentUser, UserService users, AuditService audit,
                         PeriodGuard periods, List<ProfessionalsRateProvider> rateProviders,
                         ApplicationEventPublisher events, Clock clock) {
         this.visits = visits;
@@ -72,6 +74,7 @@ public class VisitService {
         this.professionals = professionals;
         this.catalog = catalog;
         this.currentUser = currentUser;
+        this.users = users;
         this.audit = audit;
         this.periods = periods;
         this.rateProviders = rateProviders;
@@ -289,6 +292,8 @@ public class VisitService {
                 .collect(Collectors.toSet());
         Map<UUID, Customer> customerById = customers.findAllById(customerIds).stream()
                 .collect(Collectors.toMap(Customer::getId, Function.identity()));
+        Map<UUID, String> userNames = users.namesById(found.stream().map(Visit::getCreatedBy)
+                .filter(java.util.Objects::nonNull).collect(Collectors.toSet()));
         return found.stream().map(v -> new VisitView(
                 v.getId(),
                 v.getVisitedAt().atZone(periods.zone()).toOffsetDateTime(),
@@ -298,7 +303,8 @@ public class VisitService {
                 Optional.ofNullable(customerById.get(v.getCustomerId())).map(Customer::getName).orElse(null),
                 v.getItems().stream().map(i -> new VisitView.Item(i.getServiceId(),
                         serviceNames.getOrDefault(i.getServiceId(), "—"), i.getPrice())).toList(),
-                v.getTotal(), v.getPaymentMethod(), v.getStatus(), v.getVoidReason(), v.getCreatedBy()
+                v.getTotal(), v.getPaymentMethod(), v.getStatus(), v.getVoidReason(), v.getCreatedBy(),
+                userNames.get(v.getCreatedBy())
         )).toList();
     }
 }

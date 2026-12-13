@@ -24,12 +24,14 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Serviço público do módulo company: utilizadores e tenants. */
 @Service
@@ -72,6 +74,14 @@ public class UserService {
 
     public List<UserSummary> list() {
         return users.findAllByOrderByNameAsc().stream().map(UserService::toSummary).toList();
+    }
+
+    /** Nomes dos utilizadores pedidos (só do tenant actual), por id. */
+    public Map<UUID, String> namesById(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return users.findAllById(ids).stream().collect(Collectors.toMap(AppUser::getId, AppUser::getName));
     }
 
     /**

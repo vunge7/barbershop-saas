@@ -80,6 +80,27 @@ class VisitsIT extends ApiTest {
     }
 
     @Test
+    void visitShowsTheUserWhoRegisteredIt() throws Exception {
+        var me = getJson("/api/v1/me", f.cashier()).andExpect(status().isOk());
+        String cashierId = read(me, "$.id");
+        String cashierName = read(me, "$.name");
+
+        String id = read(postJson("/api/v1/visits", f.cashier(),
+                visit(f.professional1Id(), "2026-05-10T10:00:00+01:00", f.haircutId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.createdBy").value(cashierId))
+                .andExpect(jsonPath("$.createdByName").value(cashierName)), "$.id");
+
+        // A alteração por outro utilizador não muda quem registou
+        putJson("/api/v1/visits/" + id, f.manager(), visit(f.professional1Id(), "2026-05-10T10:00:00+01:00",
+                f.beardId()))
+                .andExpect(status().isOk());
+        getJson("/api/v1/visits?from=2026-05-10&to=2026-05-10", f.manager())
+                .andExpect(jsonPath("$[0].createdBy").value(cashierId))
+                .andExpect(jsonPath("$[0].createdByName").value(cashierName));
+    }
+
+    @Test
     void sameCustomerPhoneReusesCustomer() throws Exception {
         String body = """
                 {"professionalId":"%s","serviceIds":["%s"],"paymentMethod":"CARD",
