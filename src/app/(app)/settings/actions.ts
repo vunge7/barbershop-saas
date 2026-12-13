@@ -137,6 +137,23 @@ export async function saveRecurring(_: ActionState, data: FormData): Promise<Act
   });
 }
 
+export async function saveSplitRules(_: ActionState, data: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    // Campos vazios ou a zero ficam de fora: a API só aceita percentagens maiores que zero
+    const percent = (key: string) => text(data, key).replace(",", ".");
+    const filled = (value: string) => value !== "" && Number(value) !== 0;
+    const rules = [
+      { destination: "PROFESSIONALS", percentage: percent("PROFESSIONALS") },
+      ...data.getAll("partnerId").map(String).map((partnerId) => ({ destination: "PARTNER", partnerId, percentage: percent(`partner-${partnerId}`) })),
+      { destination: "EXPENSES", percentage: percent("EXPENSES") },
+      { destination: "RENT", percentage: percent("RENT") },
+    ].filter((rule) => filled(rule.percentage));
+    await api("/split-rules", { method: "POST", json: { validFrom: text(data, "validFrom"), rules } });
+    // A divisão entra no fecho do mês e nos relatórios
+    return done("Divisão guardada.", "split-rules", "closings", "reports");
+  });
+}
+
 export async function generateRecurring(): Promise<ActionState> {
   return runAction(async () => {
     const result = await api<{ created: number; skipped: number }>("/recurring-expenses/generate", { method: "POST" });
