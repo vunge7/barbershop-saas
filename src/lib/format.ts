@@ -42,6 +42,12 @@ export function shiftPeriod(period: string, months: number): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Último dia do mês "YYYY-MM", como "YYYY-MM-DD" */
+export function periodEnd(period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  return `${period}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
 export function periodLabel(period: string): string {
   const [year, month] = period.split("-").map(Number);
   const label = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("pt-AO", {

@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { ActionForm } from "@/components/action-form";
+import { PaymentBreakdown } from "@/components/payment-breakdown";
 import { PeriodNav } from "@/components/period-nav";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Badge, Card, EmptyState, Highlight, PageHeader, Stat } from "@/components/ui";
@@ -11,11 +12,12 @@ import {
   formatKz,
   formatPercent,
   isPeriod,
+  periodEnd,
   periodLabel,
   STATUS_LABELS,
 } from "@/lib/format";
 import { hasRole, requireSession } from "@/lib/session";
-import type { CashReport, Closing, Partner, VisitSummary } from "@/lib/types";
+import type { CashReport, Closing, Partner, PaymentSummary, VisitSummary } from "@/lib/types";
 import { approveClosing, calculateClosing, payLine, submitClosing } from "./actions";
 
 const DESTINATION_LABELS: Record<string, string> = {
@@ -32,7 +34,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const isPartner = hasRole(session, "PARTNER");
 
   // Tudo em paralelo: o erro da API no fecho mostra-se na página, os outros erros sobem
-  const [{ closing, error }, summary, myPartner, cash] = await Promise.all([
+  const [{ closing, error }, summary, myPartner, cash, payments] = await Promise.all([
     query<Closing>(`/closings/${period}`).then(
       (closing): { closing: Closing | null; error: string | null } => ({ closing, error: null }),
       (e) => {
@@ -43,6 +45,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     query<VisitSummary>(`/visits/summary?period=${period}`),
     isPartner ? query<Partner>("/partners/me").catch(() => null) : Promise.resolve(null),
     query<CashReport>(`/reports/cash?period=${period}`).catch(() => null),
+    query<PaymentSummary>(`/visits/by-payment-method?from=${period}-01&to=${periodEnd(period)}`),
   ]);
 
   const status = closing?.status;
@@ -72,6 +75,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <Highlight label="Receita do mês" value={formatKz(closing?.revenue ?? summary.total ?? 0)}>
         <span className="text-sm text-white/70">{summary.rows.reduce((n, r) => n + r.visits, 0)} atendimentos</span>
       </Highlight>
+
+      <PaymentBreakdown title="Entradas por método de pagamento" summary={payments} />
 
       <div className="grid grid-cols-2 gap-3">
         {closing?.envelopes.map((e) => (

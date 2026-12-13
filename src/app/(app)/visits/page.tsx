@@ -1,19 +1,24 @@
 import Link from "next/link";
+import { AttachReceipt } from "@/components/attach-receipt";
 import { Icon } from "@/components/icons";
+import { PaymentBreakdown } from "@/components/payment-breakdown";
 import { Badge, Card, EmptyState, Highlight, PageHeader, buttonClass, inputClass } from "@/components/ui";
 import { query } from "@/lib/api";
 import { formatKz, formatTime, isDate, PAYMENT_LABELS, today } from "@/lib/format";
 import { hasRole, requireSession } from "@/lib/session";
-import type { Visit } from "@/lib/types";
+import type { PaymentSummary, Visit } from "@/lib/types";
+import { attachVisitReceipt } from "./actions";
 import { VoidVisit } from "./void-visit";
 
 export default async function VisitsPage({ searchParams }: PageProps<"/visits">) {
   const session = await requireSession(["PARTNER", "MANAGER", "CASHIER"]);
   const { date: rawDate } = await searchParams;
   const date = isDate(rawDate) ? rawDate : today();
-  const visits = await query<Visit[]>(`/visits?from=${date}&to=${date}`);
+  const [visits, payments] = await Promise.all([
+    query<Visit[]>(`/visits?from=${date}&to=${date}`),
+    query<PaymentSummary>(`/visits/by-payment-method?from=${date}&to=${date}`),
+  ]);
   const completed = visits.filter((v) => v.status === "COMPLETED");
-  const total = completed.reduce((sum, v) => sum + Number(v.total), 0);
   const canVoid = hasRole(session, "PARTNER", "MANAGER");
 
   return (
@@ -30,11 +35,12 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
         <input type="date" name="date" defaultValue={date} className={inputClass} aria-label="Data" />
         <button className={buttonClass("secondary")}>Ver</button>
       </form>
-      <Highlight label={date === today() ? "Total de hoje" : "Total do dia"} value={formatKz(total)}>
+      <Highlight label={date === today() ? "Total de hoje" : "Total do dia"} value={formatKz(payments.total)}>
         <span className="text-sm text-white/70">
           {completed.length} {completed.length === 1 ? "atendimento" : "atendimentos"}
         </span>
       </Highlight>
+      <PaymentBreakdown title="Por método de pagamento" summary={payments} />
       <Card>
         {visits.length === 0 ? (
           <EmptyState>Nenhum atendimento neste dia.</EmptyState>
@@ -51,6 +57,14 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                   <div className="text-sm text-muted">
                     {v.items.map((i) => i.serviceName).join(" + ")}
                     {v.customerName && ` · ${v.customerName}`} · {PAYMENT_LABELS[v.paymentMethod]}
+                    {v.hasReceipt && (
+                      <>
+                        {" · "}
+                        <a href={`/visits/${v.id}/receipt`} target="_blank" rel="noopener" className="font-semibold text-brand underline-offset-2 hover:underline">
+                          Ver comprovativo
+                        </a>
+                      </>
+                    )}
                   </div>
                   {v.createdByName && <div className="text-xs text-muted">Registado por {v.createdByName}</div>}
                   {v.voidReason && <div className="text-xs text-red-600 dark:text-red-400">Motivo: {v.voidReason}</div>}
@@ -59,6 +73,10 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                   <span className={v.status === "VOIDED" ? "tabular-nums line-through opacity-60" : "font-bold tabular-nums"}>
                     {formatKz(v.total)}
                   </span>
+                  {/* Pagamento que não é numerário e ficou sem foto (ex. o envio falhou) */}
+                  {v.status === "COMPLETED" && v.paymentMethod !== "CASH" && !v.hasReceipt && (
+                    <AttachReceipt id={v.id} action={attachVisitReceipt} />
+                  )}
                   {canVoid && v.status === "COMPLETED" && <VoidVisit id={v.id} />}
                 </div>
               </li>

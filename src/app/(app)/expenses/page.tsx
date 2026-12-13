@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { AttachReceipt } from "@/components/attach-receipt";
 import { PeriodNav } from "@/components/period-nav";
 import { SubmitButton } from "@/components/submit-button";
-import { Badge, Card, EmptyState, Field, Highlight, PageHeader, Stat, inputClass, pillClass } from "@/components/ui";
+import { Badge, Card, EmptyState, Field, Highlight, PageHeader, Stat, fileInputClass, inputClass, pillClass } from "@/components/ui";
 import { query } from "@/lib/api";
-import { currentPeriod, ENVELOPE_LABELS, formatDate, formatKz, isPeriod, periodLabel, today } from "@/lib/format";
+import { currentPeriod, ENVELOPE_LABELS, formatDate, formatKz, isPeriod, periodEnd, periodLabel, today } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 import type { EnvelopeBalance, Expense, ExpenseCategory } from "@/lib/types";
-import { createExpense, deleteExpense, payBill } from "./actions";
+import { attachExpenseReceipt, createExpense, deleteExpense, payBill } from "./actions";
 
 // Despesas do dia-a-dia (categorias variáveis) e contas fixas (renda, água e luz) em separadores próprios
 const TABS = [
@@ -17,18 +18,13 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]["id"];
 
-const receiptInputClass =
-  "text-sm text-muted file:mr-3 file:h-10 file:rounded-full file:border-0 file:bg-field file:px-4 file:font-semibold file:text-ink";
-
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   await requireSession(["PARTNER", "MANAGER"]);
   const { period: raw, tab: rawTab } = await searchParams;
   const period = isPeriod(raw) ? raw : currentPeriod();
   const tab: Tab = TABS.find((t) => t.id === rawTab)?.id ?? "expenses";
-  const [year, month] = period.split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const [expenses, categories, envelopes] = await Promise.all([
-    query<Expense[]>(`/expenses?from=${period}-01&to=${period}-${lastDay}`),
+    query<Expense[]>(`/expenses?from=${period}-01&to=${periodEnd(period)}`),
     query<ExpenseCategory[]>("/expense-categories"),
     query<EnvelopeBalance[]>(`/envelopes?period=${period}`),
   ]);
@@ -113,7 +109,7 @@ function OtherExpenses({ categories, expenses, available }: { categories: Expens
               <input name="expenseDate" type="date" required defaultValue={today()} className={inputClass} />
             </Field>
             <Field label="Recibo (foto ou PDF)">
-              <input name="receipt" type="file" accept="image/*,application/pdf" capture="environment" className={receiptInputClass} />
+              <input name="receipt" type="file" accept="image/*,application/pdf" capture="environment" required className={fileInputClass} />
             </Field>
             <div className="sm:col-span-2">
               <SubmitButton className="w-full sm:w-auto">Registar despesa</SubmitButton>
@@ -195,7 +191,7 @@ function Bills({ period, categories, expenses, available }: { period: string; ca
             <input name="description" maxLength={200} className={inputClass} />
           </Field>
           <Field label="Recibo (foto ou PDF)">
-            <input name="receipt" type="file" accept="image/*,application/pdf" capture="environment" className={receiptInputClass} />
+            <input name="receipt" type="file" accept="image/*,application/pdf" capture="environment" required className={fileInputClass} />
           </Field>
           <div className="sm:col-span-2">
             <SubmitButton className="w-full sm:w-auto">Registar pagamento</SubmitButton>
@@ -229,9 +225,13 @@ function ExpenseList({ expenses, empty }: { expenses: Expense[]; empty: string }
                 </a>
               )}
             </div>
+            {(e.createdByName || e.recurringExpenseId) && (
+              <div className="text-xs text-muted">{e.createdByName ? `Registado por ${e.createdByName}` : "Gerada automaticamente"}</div>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <span className="font-bold tabular-nums">{formatKz(e.amount)}</span>
+            {!e.hasReceipt && <AttachReceipt id={e.id} action={attachExpenseReceipt} />}
             <ActionForm action={deleteExpense}>
               <input type="hidden" name="id" value={e.id} />
               <SubmitButton variant="ghost" size="sm" pendingText="…">

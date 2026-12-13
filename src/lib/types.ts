@@ -38,6 +38,8 @@ export type Visit = {
   voidReason?: string;
   createdBy?: string | null;
   createdByName?: string | null;
+  /** Tem foto do comprovativo do pagamento */
+  hasReceipt: boolean;
 };
 
 export type VisitSummary = {
@@ -46,6 +48,14 @@ export type VisitSummary = {
   /** rate: a percentagem deste profissional (a própria, se tiver contrato; senão a base) */
   rows: { professionalId: string; professionalName: string; visits: number; total: string; rate?: string; estimatedShare: string }[];
   total?: string;
+};
+
+/** Quanto entrou por método de pagamento entre duas datas (só os métodos usados) */
+export type PaymentSummary = {
+  from: string;
+  to: string;
+  rows: { paymentMethod: string; visits: number; total: string }[];
+  total: string;
 };
 
 export type Expense = {
@@ -58,6 +68,9 @@ export type Expense = {
   envelope: "EXPENSES" | "RENT";
   hasReceipt: boolean;
   recurringExpenseId?: string;
+  /** Quem registou; vazio nas despesas geradas pelas recorrentes */
+  createdBy?: string | null;
+  createdByName?: string | null;
 };
 
 export type RecurringExpense = {
