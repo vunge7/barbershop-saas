@@ -1,6 +1,6 @@
 # Produção numa VPS com Dokploy: o Traefik do Dokploy recebe o HTTPS (Let's Encrypt) e encaminha para os serviços.
-# Aplicação Compose no Dokploy (App Name "barbershop", ramo main), com o comando em Advanced → Command:
-#   compose -p barbershop -f ./docker-compose.yml -f ./docker-compose.prod.yml up -d --build --remove-orphans
+# Aplicação Compose no Dokploy (App Name "barbershop-vdnha9", ramo main), com o comando em Advanced → Command:
+#   compose -p barbershop-vdnha9 --env-file .env -f ./docker-compose.yml -f ./docker-compose.prod.yml up -d --build --remove-orphans
 # Nada fica publicado em portas do host: só app (web), auth (Keycloak) e files (MinIO) passam pelo Traefik.
 # Sem domínios no separador Domains do Dokploy: as rotas são as labels abaixo.
 # Variáveis no separador Environment: APP_HOST, AUTH_HOST, FILES_HOST, os URLs públicos correspondentes
