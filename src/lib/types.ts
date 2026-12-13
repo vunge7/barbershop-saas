@@ -65,6 +65,9 @@ export type Expense = {
   envelope: "EXPENSES" | "RENT";
   hasReceipt: boolean;
   recurringExpenseId?: string;
+  /** Quem registou; vazio nas despesas geradas pelas recorrentes */
+  createdBy?: string | null;
+  createdByName?: string | null;
 };
 
 export type RecurringExpense = {

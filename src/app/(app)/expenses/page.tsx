@@ -227,6 +227,9 @@ function ExpenseList({ expenses, empty }: { expenses: Expense[]; empty: string }
                 </a>
               )}
             </div>
+            {(e.createdByName || e.recurringExpenseId) && (
+              <div className="text-xs text-muted">{e.createdByName ? `Registado por ${e.createdByName}` : "Gerada automaticamente"}</div>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <span className="font-bold tabular-nums">{formatKz(e.amount)}</span>
