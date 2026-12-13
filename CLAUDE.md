@@ -125,6 +125,9 @@ docker compose up -d postgres keycloak minio   # infrastructure only (local dev)
 docker compose up -d --build             # whole stack: + api, web, daily backup
 cd backend && ./mvnw spring-boot:run     # API at http://localhost:8080
 cd backend && ./mvnw verify              # tests (Docker required for Testcontainers)
+.\scripts\verify-remote.ps1              # same tests on the VPS Docker (no local Docker); extra Maven args allowed
+.\scripts\dev-remote.ps1 [-Api]          # dev infra (+ API) on the VPS Docker, SSH tunnel to the same localhost ports
+.\scripts\dev-remote.ps1 -Down           # stop the VPS dev stack
 cd frontend && npm run dev               # web at http://localhost:3000
 cd frontend && npm run lint && npm run build
 ```

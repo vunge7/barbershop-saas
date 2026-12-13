@@ -1,0 +1,27 @@
+# Infra de desenvolvimento na VPS (sem Docker local): só postgres, keycloak e minio, projeto "barbershop-dev".
+# As portas ficam ligadas apenas a 127.0.0.1 da VPS; a máquina de desenvolvimento chega lá por túnel SSH,
+# por isso os URLs (localhost:5432, localhost:8180, localhost:9000) são os mesmos do docker-compose.yml.
+# Usado por scripts/dev-remote.ps1.
+
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
+
+  keycloak:
+    ports: !override
+      - "127.0.0.1:8180:8080"
+    restart: unless-stopped
+
+  minio:
+    ports: !override
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    restart: unless-stopped
+
+  # Só com scripts/dev-remote.ps1 -Api: a API corre junto da base de dados (evita a latência por cada consulta SQL)
+  api:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    mem_limit: 1g
