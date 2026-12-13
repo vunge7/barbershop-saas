@@ -1,7 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { api, runAction, type ActionState } from "@/lib/api";
+import { api, invalidate, runAction, type ActionState } from "@/lib/api";
 import { isPeriod } from "@/lib/format";
 
 function period(data: FormData): string {
@@ -13,7 +12,7 @@ function period(data: FormData): string {
 export async function calculateClosing(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/closings/${period(data)}/calculate`, { method: "POST" });
-    revalidatePath("/dashboard");
+    invalidate("closings", "reports", "envelopes");
     return "Fecho calculado.";
   });
 }
@@ -21,7 +20,7 @@ export async function calculateClosing(_: ActionState, data: FormData): Promise<
 export async function submitClosing(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/closings/${period(data)}/submit`, { method: "POST" });
-    revalidatePath("/dashboard");
+    invalidate("closings", "reports", "envelopes");
     return "Fecho submetido para aprovação dos sócios.";
   });
 }
@@ -29,7 +28,7 @@ export async function submitClosing(_: ActionState, data: FormData): Promise<Act
 export async function approveClosing(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     const closing = await api<{ status: string }>(`/closings/${period(data)}/approve`, { method: "POST" });
-    revalidatePath("/dashboard");
+    invalidate("closings", "reports", "envelopes");
     return closing.status === "CLOSED" ? "Aprovado. Todos os sócios aprovaram: o mês está fechado." : "Aprovação registada.";
   });
 }
@@ -37,7 +36,7 @@ export async function approveClosing(_: ActionState, data: FormData): Promise<Ac
 export async function payLine(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
     await api(`/closings/${period(data)}/lines/${String(data.get("lineId"))}/pay`, { method: "POST" });
-    revalidatePath("/dashboard");
+    invalidate("closings", "reports", "envelopes");
     return "Pagamento registado.";
   });
 }

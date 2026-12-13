@@ -1,4 +1,5 @@
 // Cliente da API (só no servidor): junta o token da sessão e converte erros RFC 7807
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { API_URL } from "./config";
 import { getSession } from "./session";
@@ -44,6 +45,52 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** Recursos da API usados como etiquetas de cache (primeiro segmento do caminho). */
+export type Tag =
+  | "me"
+  | "visits"
+  | "closings"
+  | "reports"
+  | "partners"
+  | "expenses"
+  | "expense-categories"
+  | "envelopes"
+  | "services"
+  | "professionals"
+  | "users"
+  | "recurring-expenses"
+  | "split-rules";
+
+const tagOf = (path: string) => path.split("?")[0].split("/")[1];
+
+type Cached<T> = { ok: true; data: T } | { ok: false; status: number; message: string; fieldErrors: Record<string, string> };
+
+// Cache privada: lê o token dos cookies, não fica guardada no servidor entre pedidos, só no browser durante o "stale".
+// Os erros perdem a classe ao sair da cache, por isso a ApiError volta como valor.
+async function cachedGet<T>(path: string): Promise<Cached<T>> {
+  "use cache: private";
+  cacheLife("session");
+  cacheTag(tagOf(path));
+  try {
+    return { ok: true, data: await api<T>(path) };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return { ok: false, status: error.status, message: error.message, fieldErrors: error.fieldErrors };
+  }
+}
+
+/** Leitura (GET) para as páginas, em cache por sessão. Os erros da API voltam a ser ApiError. */
+export async function query<T>(path: string): Promise<T> {
+  const result = await cachedGet<T>(path);
+  if (!result.ok) throw new ApiError(result.status, result.message, result.fieldErrors);
+  return result.data;
+}
+
+/** Invalida as leituras em cache dos recursos alterados (só em Server Actions). */
+export function invalidate(...tags: Tag[]) {
+  for (const tag of tags) updateTag(tag);
 }
 
 /** Resultado das Server Actions usadas com useActionState. */

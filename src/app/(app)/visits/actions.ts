@@ -1,7 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { api, runAction, type ActionState } from "@/lib/api";
+import { api, invalidate, runAction, type ActionState } from "@/lib/api";
 import { formatKz } from "@/lib/format";
 import type { Visit } from "@/lib/types";
 
@@ -22,7 +21,7 @@ export async function createVisit(_: ActionState, formData: FormData): Promise<A
         customerPhone: String(formData.get("customerPhone") ?? "").trim() || null,
       },
     });
-    revalidatePath("/visits");
+    invalidate("visits", "closings", "reports");
     return `Atendimento registado: ${visit.professionalName}, ${formatKz(visit.total)}.`;
   });
 }
@@ -33,7 +32,7 @@ export async function voidVisit(_: ActionState, formData: FormData): Promise<Act
   if (!reason) return { error: "Indique o motivo da anulação." };
   return runAction(async () => {
     await api(`/visits/${id}/void`, { method: "POST", json: { reason } });
-    revalidatePath("/visits");
+    invalidate("visits", "closings", "reports");
     return "Atendimento anulado.";
   });
 }

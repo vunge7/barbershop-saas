@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, EmptyState, Field, PageHeader, inputClass, pillClass } from "@/components/ui";
-import { api } from "@/lib/api";
+import { query } from "@/lib/api";
 import { ENVELOPE_LABELS, ROLE_LABELS, formatDate, formatKz, formatPercent } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 import { ROLES } from "@/lib/tokens";
@@ -90,7 +90,7 @@ function ActiveToggle({ active }: { active: boolean }) {
 }
 
 async function Services() {
-  const services = await api<Service[]>("/services");
+  const services = await query<Service[]>("/services");
   return (
     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
       <Card title="Serviços e preços">
@@ -150,7 +150,7 @@ async function Services() {
 }
 
 async function Professionals() {
-  const [professionals, users] = await Promise.all([api<Professional[]>("/professionals"), api<UserSummary[]>("/users")]);
+  const [professionals, users] = await Promise.all([query<Professional[]>("/professionals"), query<UserSummary[]>("/users")]);
   const userName = (id?: string) => users.find((u) => u.id === id)?.name;
   // Sugestões comuns mais as especialidades já usadas, sem repetidos
   const specialties = [...new Set([...SPECIALTY_SUGGESTIONS, ...professionals.flatMap((p) => (p.specialty ? [p.specialty] : []))])].sort(
@@ -217,7 +217,7 @@ async function Professionals() {
 }
 
 async function Partners() {
-  const [partners, users] = await Promise.all([api<Partner[]>("/partners"), api<UserSummary[]>("/users")]);
+  const [partners, users] = await Promise.all([query<Partner[]>("/partners"), query<UserSummary[]>("/users")]);
   const candidates = users.filter((u) => !partners.some((p) => p.userId === u.id));
   return (
     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
@@ -262,7 +262,7 @@ async function Partners() {
 }
 
 async function Users() {
-  const [users, me] = await Promise.all([api<UserSummary[]>("/users"), api<Me>("/me")]);
+  const [users, me] = await Promise.all([query<UserSummary[]>("/users"), query<Me>("/me")]);
   const isPartner = me.roles.includes("PARTNER");
   // O gerente não pode dar o papel de sócio (a API recusa)
   const assignable = ROLES.filter((r) => isPartner || r !== "PARTNER");
@@ -392,7 +392,7 @@ async function Users() {
 }
 
 async function Categories() {
-  const categories = await api<ExpenseCategory[]>("/expense-categories");
+  const categories = await query<ExpenseCategory[]>("/expense-categories");
   return (
     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
       <Card title="Categorias de despesa">
@@ -438,8 +438,8 @@ async function Categories() {
 
 async function Recurring() {
   const [items, categories] = await Promise.all([
-    api<RecurringExpense[]>("/recurring-expenses"),
-    api<ExpenseCategory[]>("/expense-categories"),
+    query<RecurringExpense[]>("/recurring-expenses"),
+    query<ExpenseCategory[]>("/expense-categories"),
   ]);
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "—";
   return (
@@ -517,7 +517,7 @@ async function Recurring() {
 }
 
 async function Company() {
-  const me = await api<Me>("/me");
+  const me = await query<Me>("/me");
   return (
     <Card title="Aparência" className="max-w-2xl">
       <p className="mb-4 text-sm text-muted">
@@ -561,7 +561,7 @@ async function Company() {
 }
 
 async function Rules() {
-  const [current, history] = await Promise.all([api<RuleSet>("/split-rules"), api<RuleSet[]>("/split-rules/history")]);
+  const [current, history] = await Promise.all([query<RuleSet>("/split-rules"), query<RuleSet[]>("/split-rules/history")]);
   const label = (r: RuleSet["rules"][number]) =>
     ({ PROFESSIONALS: "Profissionais (sobre a produção de cada um)", EXPENSES: "Envelope de despesas", RENT: "Envelope da renda" })[
       r.destination

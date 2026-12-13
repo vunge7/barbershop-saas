@@ -18,3 +18,21 @@ export function PageSkeleton() {
     </div>
   );
 }
+
+/** Esqueleto da app inteira (cabeçalho e página) enquanto a sessão e a empresa chegam do servidor */
+export function AppShellSkeleton() {
+  return (
+    <div className="flex min-h-full flex-1 flex-col bg-canvas text-ink">
+      <header className="mx-auto flex w-full max-w-5xl animate-pulse items-center gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2 motion-reduce:animate-none">
+        <div className="size-11 shrink-0 rounded-full bg-field" />
+        <div className="flex flex-col gap-2">
+          <div className="h-3 w-24 rounded-full bg-field" />
+          <div className="h-4 w-36 rounded-full bg-field" />
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-2">
+        <PageSkeleton />
+      </main>
+    </div>
+  );
+}

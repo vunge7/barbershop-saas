@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { PeriodNav } from "@/components/period-nav";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Card, EmptyState, Field, Highlight, PageHeader, Stat, inputClass, pillClass } from "@/components/ui";
-import { api } from "@/lib/api";
+import { query } from "@/lib/api";
 import { currentPeriod, ENVELOPE_LABELS, formatDate, formatKz, isPeriod, periodLabel, today } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 import type { EnvelopeBalance, Expense, ExpenseCategory } from "@/lib/types";
@@ -28,9 +28,9 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const [year, month] = period.split("-").map(Number);
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const [expenses, categories, envelopes] = await Promise.all([
-    api<Expense[]>(`/expenses?from=${period}-01&to=${period}-${lastDay}`),
-    api<ExpenseCategory[]>("/expense-categories"),
-    api<EnvelopeBalance[]>(`/envelopes?period=${period}`),
+    query<Expense[]>(`/expenses?from=${period}-01&to=${period}-${lastDay}`),
+    query<ExpenseCategory[]>("/expense-categories"),
+    query<EnvelopeBalance[]>(`/envelopes?period=${period}`),
   ]);
   const fixedIds = new Set(categories.filter((c) => c.type === "FIXED").map((c) => c.id));
   const bills = expenses.filter((e) => fixedIds.has(e.categoryId));
