@@ -19,6 +19,7 @@ function navFor(session: Session): NavItem[] {
   }
   if (hasRole(session, "PARTNER", "MANAGER")) {
     items.push({ href: "/expenses", label: "Despesas", icon: "wallet" });
+    items.push({ href: "/cash", label: "Caixa", icon: "coins" });
     items.push({ href: "/settings", label: "Cadastros", icon: "sliders" });
   }
   if (hasRole(session, "PROFESSIONAL")) items.push({ href: "/me", label: "O meu mês", icon: "user" });
