@@ -20,8 +20,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The defaults point at the local stack; override them with environment variables
-(`.env.local`) if needed:
+Open http://localhost:3000. The defaults point at the local stack; override them in `.env.local` (see `.env.example`)
+if needed:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
