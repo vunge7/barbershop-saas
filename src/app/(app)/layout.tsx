@@ -1,4 +1,5 @@
 import { Icon, type IconName } from "@/components/icons";
+import { Toaster } from "@/components/toaster";
 import { iconButtonClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { hasRole, requireSession, type Session } from "@/lib/session";
@@ -61,6 +62,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       {/* Espaço em baixo para o menu flutuante não tapar o conteúdo */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">{children}</main>
       <NavLinks items={items} />
+      <Toaster />
     </div>
   );
 }

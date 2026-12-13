@@ -3,8 +3,10 @@
 import { useActionState, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { Icon } from "@/components/icons";
-import { Alert, Field, chipClass as chip, inputClass } from "@/components/ui";
+import { Field, chipClass as chip, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { notify } from "@/components/toaster";
+import type { ActionState } from "@/lib/api";
 import { formatKz, PAYMENT_LABELS } from "@/lib/format";
 import type { Professional, Service } from "@/lib/types";
 import { createVisit } from "../actions";
@@ -15,17 +17,20 @@ const legend = "mb-2 text-[17px] font-bold tracking-tight";
 const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 export function VisitForm({ professionals, services }: { professionals: Professional[]; services: Service[] }) {
-  const [state, formAction] = useActionState(createVisit, {});
+  const [state, formAction] = useActionState(async (previous: ActionState, formData: FormData): Promise<ActionState> => {
+    const result = await createVisit(previous, formData);
+    notify(result);
+    return result;
+  }, {});
   return (
     <form action={formAction} className="flex flex-col gap-5">
-      {state.ok && state.message && <Alert tone="success">{state.message}</Alert>}
       {/* A key muda a cada registo com sucesso e limpa as escolhas */}
-      <VisitFields key={state.key ?? "new"} professionals={professionals} services={services} error={state.error} />
+      <VisitFields key={state.key ?? "new"} professionals={professionals} services={services} />
     </form>
   );
 }
 
-function VisitFields({ professionals, services, error }: { professionals: Professional[]; services: Service[]; error?: string }) {
+function VisitFields({ professionals, services }: { professionals: Professional[]; services: Service[] }) {
   const [professionalId, setProfessionalId] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [payment, setPayment] = useState("CASH");
@@ -133,8 +138,6 @@ function VisitFields({ professionals, services, error }: { professionals: Profes
           </Field>
         </div>
       </details>
-
-      {error && <Alert>{error}</Alert>}
 
       {/* Fica colado por cima do menu inferior */}
       <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] rounded-3xl bg-surface p-4 shadow-xl ring-1 shadow-black/10 ring-line">
