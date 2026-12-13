@@ -122,7 +122,39 @@ export type Closing = {
   alerts: string[];
 };
 
-/** Caixa acumulado até ao fim do mês: cash = revenue − expenses − advances − paidToPeople = envelopes + owedToPeople */
+/** Adiantamento a um sócio ou profissional, descontado no fecho do mês */
+export type Advance = {
+  id: string;
+  partnerId?: string;
+  professionalId?: string;
+  name: string;
+  amount: string;
+  advanceDate: string;
+  description?: string;
+};
+
+export type LoanRepayment = { id: string; loanId: string; amount: string; repaymentDate: string; description?: string };
+
+/** Empréstimo para reforço do caixa: entra num envelope e sai dele em cada reembolso */
+export type Loan = {
+  id: string;
+  partnerId?: string;
+  lenderName?: string;
+  name: string;
+  amount: string;
+  loanDate: string;
+  envelope: "EXPENSES" | "RENT";
+  description?: string;
+  repaid: string;
+  outstanding: string;
+  status: "OUTSTANDING" | "REPAID";
+  repayments: LoanRepayment[];
+};
+
+/**
+ * Caixa acumulado até ao fim do mês:
+ * cash = revenue − expenses − advances − paidToPeople + loans − loanRepayments = envelopes + owedToPeople
+ */
 export type CashReport = {
   period: string;
   asOf: string;
@@ -130,6 +162,9 @@ export type CashReport = {
   expenses: string;
   advances: string;
   paidToPeople: string;
+  loans: string;
+  loanRepayments: string;
+  loansOutstanding: string;
   cash: string;
   envelopes: string;
   owedToPeople: string;
