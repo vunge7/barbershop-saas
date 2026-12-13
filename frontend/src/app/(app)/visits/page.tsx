@@ -52,6 +52,7 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                     {v.items.map((i) => i.serviceName).join(" + ")}
                     {v.customerName && ` · ${v.customerName}`} · {PAYMENT_LABELS[v.paymentMethod]}
                   </div>
+                  {v.createdByName && <div className="text-xs text-muted">Registado por {v.createdByName}</div>}
                   {v.voidReason && <div className="text-xs text-red-600 dark:text-red-400">Motivo: {v.voidReason}</div>}
                 </div>
                 <div className="flex items-center gap-2">

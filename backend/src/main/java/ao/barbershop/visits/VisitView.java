@@ -10,7 +10,8 @@ import java.util.UUID;
 
 public record VisitView(UUID id, OffsetDateTime visitedAt, UUID professionalId, String professionalName,
                         UUID customerId, String customerName, List<Item> items, BigDecimal total,
-                        PaymentMethod paymentMethod, VisitStatus status, String voidReason, UUID createdBy) {
+                        PaymentMethod paymentMethod, VisitStatus status, String voidReason, UUID createdBy,
+                        String createdByName) {
 
     public record Item(UUID serviceId, String serviceName, BigDecimal price) {
     }

@@ -36,6 +36,8 @@ export type Visit = {
   paymentMethod: string;
   status: "COMPLETED" | "VOIDED";
   voidReason?: string;
+  createdBy?: string | null;
+  createdByName?: string | null;
 };
 
 export type VisitSummary = {
