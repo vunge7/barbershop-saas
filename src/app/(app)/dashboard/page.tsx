@@ -31,15 +31,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const period = isPeriod(raw) ? raw : currentPeriod();
   const isPartner = hasRole(session, "PARTNER");
 
-  let closing: Closing | null = null;
-  let error: string | null = null;
-  try {
-    closing = await api<Closing>(`/closings/${period}`);
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    error = e.message;
-  }
-  const [summary, myPartner, cash] = await Promise.all([
+  // Tudo em paralelo: o erro da API no fecho mostra-se na página, os outros erros sobem
+  const [{ closing, error }, summary, myPartner, cash] = await Promise.all([
+    api<Closing>(`/closings/${period}`).then(
+      (closing): { closing: Closing | null; error: string | null } => ({ closing, error: null }),
+      (e) => {
+        if (!(e instanceof ApiError)) throw e;
+        return { closing: null, error: e.message };
+      },
+    ),
     api<VisitSummary>(`/visits/summary?period=${period}`),
     isPartner ? api<Partner>("/partners/me").catch(() => null) : Promise.resolve(null),
     api<CashReport>(`/reports/cash?period=${period}`).catch(() => null),
