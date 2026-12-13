@@ -1,15 +1,22 @@
 "use server";
 
-import { api, ApiError, invalidate, runAction, type ActionState } from "@/lib/api";
+import { api, invalidate, runAction, type ActionState } from "@/lib/api";
 import { periodLabel } from "@/lib/format";
+import { receiptOf, sendReceipt, uploadReceipt } from "@/lib/receipts";
 import type { Expense, ExpenseCategory } from "@/lib/types";
 
+const NO_RECEIPT = "Tire a foto do recibo (ou escolha o PDF).";
+
 export async function createExpense(_: ActionState, formData: FormData): Promise<ActionState> {
-  return runAction(() => saveExpense(formData, String(formData.get("description") ?? ""), "Despesa registada."));
+  const receipt = receiptOf(formData);
+  if (!receipt) return { error: NO_RECEIPT };
+  return runAction(() => saveExpense(formData, receipt, String(formData.get("description") ?? ""), "Despesa registada."));
 }
 
 /** Pagamento de uma conta fixa (renda, água e luz); a descrição é opcional. */
 export async function payBill(_: ActionState, formData: FormData): Promise<ActionState> {
+  const receipt = receiptOf(formData);
+  if (!receipt) return { error: NO_RECEIPT };
   return runAction(async () => {
     let description = String(formData.get("description") ?? "").trim();
     const expenseDate = String(formData.get("expenseDate") ?? "");
@@ -19,11 +26,11 @@ export async function payBill(_: ActionState, formData: FormData): Promise<Actio
       const category = categories.find((c) => c.id === formData.get("categoryId"));
       if (category) description = `${category.name} de ${periodLabel(expenseDate.slice(0, 7)).toLowerCase()}`;
     }
-    return saveExpense(formData, description, "Pagamento registado.");
+    return saveExpense(formData, receipt, description, "Pagamento registado.");
   });
 }
 
-async function saveExpense(formData: FormData, description: string, success: string): Promise<string> {
+async function saveExpense(formData: FormData, receipt: File, description: string, success: string): Promise<string> {
   // O envelope não é enviado: a API usa o envelope por omissão da categoria
   const expense = await api<Expense>("/expenses", {
     method: "POST",
@@ -34,21 +41,21 @@ async function saveExpense(formData: FormData, description: string, success: str
       expenseDate: String(formData.get("expenseDate") ?? ""),
     },
   });
-  const receipt = formData.get("receipt");
-  if (receipt instanceof File && receipt.size > 0) {
-    const upload = new FormData();
-    upload.append("file", receipt, receipt.name);
-    try {
-      await api(`/expenses/${expense.id}/receipt`, { method: "POST", body: upload });
-    } catch (error) {
-      // A despesa já ficou registada; só o recibo falhou
-      if (!(error instanceof ApiError)) throw error;
-      invalidate("expenses", "envelopes", "reports", "closings");
-      return `${success.slice(0, -1)}, mas o recibo não foi aceite: ${error.message}`;
-    }
-  }
+  // A despesa já ficou registada mesmo que o recibo falhe; pode ser anexado depois na lista
+  const error = await uploadReceipt(`/expenses/${expense.id}/receipt`, receipt);
   invalidate("expenses", "envelopes", "reports", "closings");
-  return success;
+  return error ? `${success.slice(0, -1)}, mas o recibo não foi aceite: ${error}` : success;
+}
+
+/** Junta (ou substitui) o recibo de uma despesa já registada, ex. as geradas pelas recorrentes. */
+export async function attachExpenseReceipt(_: ActionState, formData: FormData): Promise<ActionState> {
+  const receipt = receiptOf(formData);
+  if (!receipt) return { error: NO_RECEIPT };
+  return runAction(async () => {
+    await sendReceipt(`/expenses/${String(formData.get("id"))}/receipt`, receipt);
+    invalidate("expenses");
+    return "Recibo anexado.";
+  });
 }
 
 export async function deleteExpense(_: ActionState, formData: FormData): Promise<ActionState> {

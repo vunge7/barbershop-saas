@@ -38,6 +38,8 @@ export type Visit = {
   voidReason?: string;
   createdBy?: string | null;
   createdByName?: string | null;
+  /** Tem foto do comprovativo do pagamento */
+  hasReceipt: boolean;
 };
 
 export type VisitSummary = {

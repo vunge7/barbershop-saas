@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AttachReceipt } from "@/components/attach-receipt";
 import { Icon } from "@/components/icons";
 import { PaymentBreakdown } from "@/components/payment-breakdown";
 import { Badge, Card, EmptyState, Highlight, PageHeader, buttonClass, inputClass } from "@/components/ui";
@@ -6,6 +7,7 @@ import { query } from "@/lib/api";
 import { formatKz, formatTime, isDate, PAYMENT_LABELS, today } from "@/lib/format";
 import { hasRole, requireSession } from "@/lib/session";
 import type { PaymentSummary, Visit } from "@/lib/types";
+import { attachVisitReceipt } from "./actions";
 import { VoidVisit } from "./void-visit";
 
 export default async function VisitsPage({ searchParams }: PageProps<"/visits">) {
@@ -55,6 +57,14 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                   <div className="text-sm text-muted">
                     {v.items.map((i) => i.serviceName).join(" + ")}
                     {v.customerName && ` · ${v.customerName}`} · {PAYMENT_LABELS[v.paymentMethod]}
+                    {v.hasReceipt && (
+                      <>
+                        {" · "}
+                        <a href={`/visits/${v.id}/receipt`} target="_blank" rel="noopener" className="font-semibold text-brand underline-offset-2 hover:underline">
+                          Ver comprovativo
+                        </a>
+                      </>
+                    )}
                   </div>
                   {v.createdByName && <div className="text-xs text-muted">Registado por {v.createdByName}</div>}
                   {v.voidReason && <div className="text-xs text-red-600 dark:text-red-400">Motivo: {v.voidReason}</div>}
@@ -63,6 +73,10 @@ export default async function VisitsPage({ searchParams }: PageProps<"/visits">)
                   <span className={v.status === "VOIDED" ? "tabular-nums line-through opacity-60" : "font-bold tabular-nums"}>
                     {formatKz(v.total)}
                   </span>
+                  {/* Pagamento que não é numerário e ficou sem foto (ex. o envio falhou) */}
+                  {v.status === "COMPLETED" && v.paymentMethod !== "CASH" && !v.hasReceipt && (
+                    <AttachReceipt id={v.id} action={attachVisitReceipt} />
+                  )}
                   {canVoid && v.status === "COMPLETED" && <VoidVisit id={v.id} />}
                 </div>
               </li>

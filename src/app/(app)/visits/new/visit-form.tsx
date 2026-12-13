@@ -3,10 +3,11 @@
 import { useActionState, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { Icon } from "@/components/icons";
-import { Field, chipClass as chip, inputClass } from "@/components/ui";
+import { Field, chipClass as chip, fileInputClass, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { notify } from "@/components/toaster";
 import type { ActionState } from "@/lib/api";
+import { prepareUploads } from "@/lib/compress-image";
 import { formatKz, PAYMENT_LABELS } from "@/lib/format";
 import type { Professional, Service } from "@/lib/types";
 import { createVisit } from "../actions";
@@ -18,7 +19,9 @@ const normalize = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}
 
 export function VisitForm({ professionals, services }: { professionals: Professional[]; services: Service[] }) {
   const [state, formAction] = useActionState(async (previous: ActionState, formData: FormData): Promise<ActionState> => {
-    const result = await createVisit(previous, formData);
+    // Foto reduzida antes de sair do browser (limite de tamanho do pedido na Vercel), como no ActionForm
+    const error = await prepareUploads(formData);
+    const result = error ? { error } : await createVisit(previous, formData);
     notify(result);
     return result;
   }, {});
@@ -125,6 +128,21 @@ function VisitFields({ professionals, services }: { professionals: Professional[
           ))}
         </div>
         <input type="hidden" name="paymentMethod" value={payment} />
+        <div className="mt-3">
+          <Field
+            label={payment === "CASH" ? "Foto do comprovativo (opcional)" : "Foto do comprovativo"}
+            hint={payment === "CASH" ? undefined : "Obrigatória para cartão, transferência e Multicaixa Express."}
+          >
+            <input
+              name="receipt"
+              type="file"
+              accept="image/*,application/pdf"
+              capture="environment"
+              required={payment !== "CASH"}
+              className={fileInputClass}
+            />
+          </Field>
+        </div>
       </fieldset>
 
       <details className="rounded-3xl bg-surface p-4">

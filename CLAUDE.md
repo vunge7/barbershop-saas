@@ -48,8 +48,11 @@ Next.js (App Router), TypeScript, Tailwind CSS, `clsx`, server actions, `fetch` 
 - **Money** arrives and is sent as a decimal `string` (Kwanza, AOA). Never do arithmetic with `number` on amounts.
 - **Roles** (Keycloak realm roles): `PARTNER`, `MANAGER`, `CASHIER`, `PROFESSIONAL`. Hide what a role cannot use;
   the API enforces the same rules. `PROFESSIONAL` only sees their own visits and amounts.
-- **Uploads**: a Vercel function accepts at most ~4.5 MB per request. Files go through `ActionForm`, which
-  compresses images in the browser (`src/lib/compress-image.ts`) and refuses anything above 4 MB.
+- **Uploads**: a Vercel function accepts at most ~4.5 MB per request. Files go through `ActionForm` (or a form
+  that calls `prepareUploads`, like `VisitForm`), which compresses images in the browser
+  (`src/lib/compress-image.ts`) and refuses anything above 4 MB. Server actions send them with `src/lib/receipts.ts`.
+- **Receipt photos** (rule agreed with the shop): required for every expense and for visits not paid in cash;
+  lists offer "Anexar foto" for records still without one.
 - **Errors**: server actions return `ActionState` (`runAction` in `src/lib/api.ts`) and show the API's message.
 
 ## Commands

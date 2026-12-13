@@ -128,6 +128,10 @@ export function pillClass(selected: boolean) {
 export const inputClass =
   "h-12 w-full rounded-2xl border border-transparent bg-field px-4 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-4 focus:ring-brand/15";
 
+/** Campo de ficheiro (fotos de comprovativos): o botão do browser fica com o aspecto dos outros */
+export const fileInputClass =
+  "text-sm text-muted file:mr-3 file:h-10 file:rounded-full file:border-0 file:bg-field file:px-4 file:font-semibold file:text-ink";
+
 export function Field({ label, error, children, hint }: { label: string; error?: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5 text-sm">
