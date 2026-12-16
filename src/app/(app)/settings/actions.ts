@@ -139,10 +139,10 @@ export async function saveRecurring(_: ActionState, data: FormData): Promise<Act
 
 export async function saveSplitRules(_: ActionState, data: FormData): Promise<ActionState> {
   return runAction(async () => {
-    // Campos vazios ou a zero ficam de fora: a API só aceita percentagens maiores que zero
+    // Campos vazios ou a zero ficam de fora: a API só aceita percentagens e salários maiores que zero
     const percent = (key: string) => text(data, key).replace(",", ".");
-    const filled = (value: string) => value !== "" && Number(value) !== 0;
-    const rules = [
+    const filled = (value: string | undefined) => !!value && Number(value) !== 0;
+    const all: { destination: string; partnerId?: string; professionalId?: string; percentage?: string; amount?: string }[] = [
       { destination: "PROFESSIONALS", percentage: percent("PROFESSIONALS") },
       ...data.getAll("partnerId").map(String).map((partnerId) => ({ destination: "PARTNER", partnerId, percentage: percent(`partner-${partnerId}`) })),
       { destination: "EXPENSES", percentage: percent("EXPENSES") },
@@ -152,10 +152,16 @@ export async function saveSplitRules(_: ActionState, data: FormData): Promise<Ac
         .getAll("ownProfessionalId")
         .map(String)
         .map((professionalId) => ({ destination: "PROFESSIONALS", professionalId, percentage: percent(`own-${professionalId}`) })),
-    ].filter((rule) => filled(rule.percentage));
+      // Salários mensais: pagos pelo envelope dos salários, também fora dos 100%
+      ...data
+        .getAll("salaryProfessionalId")
+        .map(String)
+        .map((professionalId) => ({ destination: "SALARIES", professionalId, amount: money(data, `salary-${professionalId}`) })),
+    ];
+    const rules = all.filter((rule) => filled(rule.destination === "SALARIES" ? rule.amount : rule.percentage));
     await api("/split-rules", { method: "POST", json: { validFrom: text(data, "validFrom"), rules } });
-    // A divisão entra no fecho do mês, nos relatórios e na parte estimada de cada profissional
-    return done("Divisão guardada.", "split-rules", "closings", "reports", "visits");
+    // A divisão entra no fecho do mês, nos envelopes, nos relatórios e na parte estimada de cada profissional
+    return done("Divisão guardada.", "split-rules", "closings", "envelopes", "reports", "visits");
   });
 }
 

@@ -48,8 +48,19 @@ export type Visit = {
 export type VisitSummary = {
   period: string;
   professionalsRate: string;
-  /** rate: a percentagem deste profissional (a própria, se tiver contrato; senão a base) */
-  rows: { professionalId: string; professionalName: string; visits: number; total: string; rate?: string; estimatedShare: string }[];
+  /**
+   * rate: a percentagem deste profissional (a própria, se tiver contrato; senão a base).
+   * salaried: tem salário mensal, não recebe comissão (rate e estimatedShare a zero)
+   */
+  rows: {
+    professionalId: string;
+    professionalName: string;
+    visits: number;
+    total: string;
+    rate?: string;
+    estimatedShare: string;
+    salaried?: boolean;
+  }[];
   total?: string;
 };
 
@@ -88,8 +99,9 @@ export type RecurringExpense = {
   active: boolean;
 };
 
+/** O envelope dos salários só paga os salários do mês: nunca despesas nem empréstimos */
 export type EnvelopeBalance = {
-  envelope: "EXPENSES" | "RENT";
+  envelope: "EXPENSES" | "RENT" | "SALARIES";
   period: string;
   openingBalance: string;
   ins: string;
@@ -98,9 +110,10 @@ export type EnvelopeBalance = {
   negative: boolean;
 };
 
+/** SALARIES sem professionalId é a parte dos salários na divisão; com professionalId é o salário dessa pessoa */
 export type ClosingLine = {
   id?: string;
-  destination: "PROFESSIONALS" | "PARTNER" | "EXPENSES" | "RENT";
+  destination: "PROFESSIONALS" | "SALARIES" | "PARTNER" | "EXPENSES" | "RENT";
   partnerId?: string;
   professionalId?: string;
   name: string;
@@ -121,8 +134,11 @@ export type Closing = {
   calculatedAt?: string;
   submittedAt?: string;
   closedAt?: string;
+  /** Divisão da receita: a soma dos valores brutos é a receita */
   lines: ClosingLine[];
-  approvals: { partnerId: string; name: string; approvedAt: string }[];
+  /** Salário de cada profissional assalariado, pago pelo envelope dos salários (fora da divisão) */
+  salaries?: ClosingLine[];
+  approvals:{ partnerId: string; name: string; approvedAt: string }[];
   pendingApprovals: { partnerId: string; name: string }[];
   envelopes: EnvelopeBalance[];
   alerts: string[];
@@ -195,7 +211,10 @@ export type Statement = {
 export type RuleSet = {
   validFrom?: string;
   validTo?: string;
-  /** Regra PROFESSIONALS com professionalId: percentagem própria do profissional, fora da soma dos 100% */
+  /**
+   * Fora da soma dos 100%: regra PROFESSIONALS com professionalId (percentagem própria do profissional) e
+   * regra SALARIES (salário mensal do profissional, em amount em vez de percentage)
+   */
   rules: {
     id: string;
     destination: string;
@@ -203,7 +222,8 @@ export type RuleSet = {
     partnerName?: string;
     professionalId?: string;
     professionalName?: string;
-    percentage: string;
+    percentage?: string;
+    amount?: string;
   }[];
 };
 

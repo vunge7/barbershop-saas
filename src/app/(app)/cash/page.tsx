@@ -396,12 +396,14 @@ function Row({ title, detail, inCash, amount, sign }: { title: string; detail?: 
 
 async function Loans() {
   const period = currentPeriod();
-  const [loans, partners, envelopes, cash] = await Promise.all([
+  const [loans, partners, allEnvelopes, cash] = await Promise.all([
     query<Loan[]>("/loans"),
     query<Partner[]>("/partners"),
     query<EnvelopeBalance[]>(`/envelopes?period=${period}`),
     query<CashReport>(`/reports/cash?period=${period}`),
   ]);
+  // O envelope dos salários nunca recebe empréstimos
+  const envelopes = allEnvelopes.filter((e) => e.envelope !== "SALARIES");
   const outstanding = loans.filter((l) => l.status === "OUTSTANDING");
   const repaid = loans.filter((l) => l.status === "REPAID");
   const balanceOf = (envelope: string) => envelopes.find((e) => e.envelope === envelope)?.balance ?? "0";

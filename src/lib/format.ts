@@ -82,6 +82,7 @@ export const PAYMENT_LABELS: Record<string, string> = {
 export const ENVELOPE_LABELS: Record<string, string> = {
   EXPENSES: "Despesas",
   RENT: "Renda",
+  SALARIES: "Salários",
 };
 
 export const ROLE_LABELS: Record<string, string> = {

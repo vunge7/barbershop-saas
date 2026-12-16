@@ -19,6 +19,11 @@ export default async function MyMonthPage({ searchParams }: PageProps<"/me">) {
   ]);
   const mine = summary.rows[0];
   const person = statement?.people[0];
+  // Quem tem salário mensal não recebe comissão: mostra-se o salário em vez da parte
+  const salary = person?.lines.find((l) => l.destination === "SALARIES")?.grossAmount;
+  const share = mine?.salaried
+    ? { label: "O meu salário", value: formatKz(salary) }
+    : { label: `A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`, value: formatKz(mine?.estimatedShare ?? 0) };
 
   return (
     <div className="flex flex-col gap-4">
@@ -40,13 +45,13 @@ export default async function MyMonthPage({ searchParams }: PageProps<"/me">) {
           </div>
         </Highlight>
       ) : (
-        <Highlight label={`A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} />
+        <Highlight label={share.label} value={share.value} />
       )}
 
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Atendimentos" value={mine?.visits ?? 0} />
         <Stat label="Total facturado" value={formatKz(mine?.total ?? 0)} />
-        {person && <Stat label={`A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} tone="success" />}
+        {person && <Stat label={share.label} value={share.value} tone="success" />}
         {person && <Stat label="Adiantamentos" value={formatKz(person.advances)} />}
       </div>
 

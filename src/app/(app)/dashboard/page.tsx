@@ -17,11 +17,12 @@ import {
   STATUS_LABELS,
 } from "@/lib/format";
 import { hasRole, requireSession } from "@/lib/session";
-import type { CashReport, Closing, Partner, PaymentSummary, VisitSummary } from "@/lib/types";
+import type { CashReport, Closing, ClosingLine, Partner, PaymentSummary, VisitSummary } from "@/lib/types";
 import { approveClosing, calculateClosing, payLine, submitClosing } from "./actions";
 
 const DESTINATION_LABELS: Record<string, string> = {
   PROFESSIONALS: "Profissional",
+  SALARIES: "Envelope",
   PARTNER: "Sócio",
   EXPENSES: "Envelope",
   RENT: "Envelope",
@@ -52,6 +53,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const ended = period < currentPeriod();
   const alreadyApproved = !!myPartner && !!closing?.approvals.some((a) => a.partnerId === myPartner.id);
   const hidden = <input type="hidden" name="period" value={period} />;
+  const salaries = closing?.salaries ?? [];
+  const salariesEnvelope = closing?.envelopes.find((e) => e.envelope === "SALARIES");
+  // Linhas que vão para um envelope (não se pagam a ninguém)
+  const toEnvelope = (l: ClosingLine) => l.destination === "EXPENSES" || l.destination === "RENT" || l.destination === "SALARIES";
+  const payButton = (l: ClosingLine) =>
+    l.paidAt ? (
+      <Badge tone="success">Pago</Badge>
+    ) : (
+      <ActionForm action={payLine}>
+        {hidden}
+        <input type="hidden" name="lineId" value={l.id} />
+        <SubmitButton variant="secondary" size="sm" pendingText="…">
+          Marcar pago
+        </SubmitButton>
+      </ActionForm>
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -101,7 +118,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <div className="mt-3 border-t border-line pt-3">
             <div className="mb-1 text-xs font-semibold text-muted">Dos quais</div>
             <dl className="flex flex-col gap-1 text-sm tabular-nums">
-              <CashRow label="Envelopes (despesas e renda)" value={cash.envelopes} strong />
+              <CashRow label="Envelopes (despesas, renda e salários)" value={cash.envelopes} strong />
               <CashRow label="A pagar a sócios e profissionais" value={cash.owedToPeople} strong />
             </dl>
             {Number(cash.loansOutstanding) > 0 && (
@@ -175,20 +192,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                       Bruto {formatKz(l.grossAmount)}
                       {Number(l.advances) ? ` − adiantamentos ${formatKz(l.advances)}` : ""}
                     </span>
-                    {status === "CLOSED" &&
-                      (l.destination === "EXPENSES" || l.destination === "RENT" ? (
-                        <span>Creditado</span>
-                      ) : l.paidAt ? (
-                        <Badge tone="success">Pago</Badge>
-                      ) : (
-                        <ActionForm action={payLine}>
-                          {hidden}
-                          <input type="hidden" name="lineId" value={l.id} />
-                          <SubmitButton variant="secondary" size="sm" pendingText="…">
-                            Marcar pago
-                          </SubmitButton>
-                        </ActionForm>
-                      ))}
+                    {status === "CLOSED" && (toEnvelope(l) ? <span>Creditado</span> : payButton(l))}
                   </div>
                 </li>
               ))}
@@ -198,6 +202,39 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               </li>
             </ul>
           )}
+        </Card>
+      )}
+
+      {salaries.length > 0 && (
+        <Card title={`Salários de ${periodLabel(period)}`}>
+          {/* O envelope recebe a parte dos salários e paga os salários do mês; o que sobra fica lá */}
+          {salariesEnvelope && (
+            <dl className="mb-3 flex flex-col gap-1 border-b border-line pb-3 text-sm tabular-nums">
+              {Number(salariesEnvelope.openingBalance) !== 0 && <CashRow label="Saldo do mês anterior" value={salariesEnvelope.openingBalance} />}
+              <CashRow label="+ Parte dos salários" value={salariesEnvelope.ins} />
+              <CashRow label="− Salários do mês" value={salariesEnvelope.outs} />
+              <CashRow label="Fica no envelope" value={salariesEnvelope.balance} strong />
+            </dl>
+          )}
+          <ul className="divide-y divide-line">
+            {salaries.map((l, index) => (
+              <li key={l.id ?? index} className="py-3 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold">{l.name}</div>
+                    <div className="text-xs text-muted tabular-nums">
+                      Salário {formatKz(l.grossAmount)}
+                      {Number(l.advances) ? ` − adiantamentos ${formatKz(l.advances)}` : ""}
+                    </div>
+                  </div>
+                  <div className={clsx("text-right font-bold tabular-nums", Number(l.netAmount) < 0 && "text-red-600 dark:text-red-400")}>
+                    {formatKz(l.netAmount)}
+                  </div>
+                </div>
+                {status === "CLOSED" && <div className="mt-1 flex justify-end">{payButton(l)}</div>}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 
@@ -234,7 +271,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <span className="text-right tabular-nums">
                   <span className="block font-semibold">{formatKz(r.total)}</span>
                   <span className="text-muted">
-                    parte ({formatPercent(r.rate ?? summary.professionalsRate)}): {formatKz(r.estimatedShare)}
+                    {r.salaried ? "assalariado" : `parte (${formatPercent(r.rate ?? summary.professionalsRate)}): ${formatKz(r.estimatedShare)}`}
                   </span>
                 </span>
               </li>
