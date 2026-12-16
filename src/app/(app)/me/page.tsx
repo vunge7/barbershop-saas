@@ -19,6 +19,10 @@ export default async function MyMonthPage({ searchParams }: PageProps<"/me">) {
   ]);
   const mine = summary.rows[0];
   const person = statement?.people[0];
+  // Quem tem salário mensal não recebe comissão: o salário vem na linha SALARIES do extracto
+  const salary = person?.lines.find((l) => l.destination === "SALARIES" && l.professionalId);
+  const salaried = !!mine?.salaried || !!salary;
+  const shareLabel = `A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -39,14 +43,23 @@ export default async function MyMonthPage({ searchParams }: PageProps<"/me">) {
             </span>
           </div>
         </Highlight>
+      ) : salaried ? (
+        <Highlight label="Salário mensal" value="—">
+          <span className="text-sm text-white/70">O valor aparece quando o fecho do mês for calculado.</span>
+        </Highlight>
       ) : (
-        <Highlight label={`A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} />
+        <Highlight label={shareLabel} value={formatKz(mine?.estimatedShare ?? 0)} />
       )}
 
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Atendimentos" value={mine?.visits ?? 0} />
         <Stat label="Total facturado" value={formatKz(mine?.total ?? 0)} />
-        {person && <Stat label={`A minha parte (${Number(mine?.rate ?? summary.professionalsRate)}%)`} value={formatKz(mine?.estimatedShare ?? 0)} tone="success" />}
+        {person &&
+          (salaried ? (
+            <Stat label="Salário mensal" value={formatKz(salary?.grossAmount)} tone="success" />
+          ) : (
+            <Stat label={shareLabel} value={formatKz(mine?.estimatedShare ?? 0)} tone="success" />
+          ))}
         {person && <Stat label="Adiantamentos" value={formatKz(person.advances)} />}
       </div>
 

@@ -22,7 +22,12 @@ export type Professional = {
   active: boolean;
 };
 export type Service = { id: string; name: string; category?: string; price: string; durationMin?: number; active: boolean };
-export type ExpenseCategory = { id: string; name: string; type: "FIXED" | "VARIABLE"; defaultEnvelope: "EXPENSES" | "RENT" };
+/** O envelope dos salários só paga os salários do mês: nunca aparece em despesas nem empréstimos */
+export type Envelope = "EXPENSES" | "RENT" | "SALARIES";
+export type ExpenseEnvelope = Exclude<Envelope, "SALARIES">;
+/** SALARIES: na regra, o salário mensal de um profissional; no fecho, sem profissional é a parte da divisão */
+export type SplitDestination = "PROFESSIONALS" | "SALARIES" | "PARTNER" | "EXPENSES" | "RENT";
+export type ExpenseCategory = { id: string; name: string; type: "FIXED" | "VARIABLE"; defaultEnvelope: ExpenseEnvelope };
 
 export type Visit = {
   id: string;
@@ -48,8 +53,19 @@ export type Visit = {
 export type VisitSummary = {
   period: string;
   professionalsRate: string;
-  /** rate: a percentagem deste profissional (a própria, se tiver contrato; senão a base) */
-  rows: { professionalId: string; professionalName: string; visits: number; total: string; rate?: string; estimatedShare: string }[];
+  /**
+   * rate: a percentagem deste profissional (a própria, se tiver contrato; senão a base).
+   * salaried: tem salário mensal, sem comissão (rate e estimatedShare a zero)
+   */
+  rows: {
+    professionalId: string;
+    professionalName: string;
+    visits: number;
+    total: string;
+    rate?: string;
+    estimatedShare: string;
+    salaried?: boolean;
+  }[];
   total?: string;
 };
 
@@ -68,7 +84,7 @@ export type Expense = {
   description: string;
   amount: string;
   expenseDate: string;
-  envelope: "EXPENSES" | "RENT";
+  envelope: ExpenseEnvelope;
   /** Paga em numerário (sai da gaveta do caixa diário) */
   inCash: boolean;
   hasReceipt: boolean;
@@ -84,12 +100,12 @@ export type RecurringExpense = {
   description: string;
   amount: string;
   dayOfMonth: number;
-  envelope: "EXPENSES" | "RENT";
+  envelope: ExpenseEnvelope;
   active: boolean;
 };
 
 export type EnvelopeBalance = {
-  envelope: "EXPENSES" | "RENT";
+  envelope: Envelope;
   period: string;
   openingBalance: string;
   ins: string;
@@ -100,7 +116,7 @@ export type EnvelopeBalance = {
 
 export type ClosingLine = {
   id?: string;
-  destination: "PROFESSIONALS" | "PARTNER" | "EXPENSES" | "RENT";
+  destination: SplitDestination;
   partnerId?: string;
   professionalId?: string;
   name: string;
@@ -121,7 +137,10 @@ export type Closing = {
   calculatedAt?: string;
   submittedAt?: string;
   closedAt?: string;
+  /** Divisão da receita (a soma dos brutos é a receita) */
   lines: ClosingLine[];
+  /** Salário de cada profissional assalariado, pago pelo envelope dos salários (fora da divisão) */
+  salaries?: ClosingLine[];
   approvals: { partnerId: string; name: string; approvedAt: string }[];
   pendingApprovals: { partnerId: string; name: string }[];
   envelopes: EnvelopeBalance[];
@@ -157,7 +176,7 @@ export type Loan = {
   name: string;
   amount: string;
   loanDate: string;
-  envelope: "EXPENSES" | "RENT";
+  envelope: ExpenseEnvelope;
   description?: string;
   inCash: boolean;
   repaid: string;
@@ -195,15 +214,19 @@ export type Statement = {
 export type RuleSet = {
   validFrom?: string;
   validTo?: string;
-  /** Regra PROFESSIONALS com professionalId: percentagem própria do profissional, fora da soma dos 100% */
+  /**
+   * Fora da soma dos 100%: regra PROFESSIONALS com professionalId (percentagem própria do profissional) e
+   * regra SALARIES (salário mensal do profissional, em amount, sem percentagem)
+   */
   rules: {
     id: string;
-    destination: string;
+    destination: SplitDestination;
     partnerId?: string;
     partnerName?: string;
     professionalId?: string;
     professionalName?: string;
-    percentage: string;
+    percentage: string | null;
+    amount?: string | null;
   }[];
 };
 

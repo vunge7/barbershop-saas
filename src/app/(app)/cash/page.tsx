@@ -399,7 +399,8 @@ async function Loans() {
   const [loans, partners, envelopes, cash] = await Promise.all([
     query<Loan[]>("/loans"),
     query<Partner[]>("/partners"),
-    query<EnvelopeBalance[]>(`/envelopes?period=${period}`),
+    // O envelope dos salários não paga empréstimos: fica de fora
+    query<EnvelopeBalance[]>(`/envelopes?period=${period}`).then((list) => list.filter((e) => e.envelope !== "SALARIES")),
     query<CashReport>(`/reports/cash?period=${period}`),
   ]);
   const outstanding = loans.filter((l) => l.status === "OUTSTANDING");

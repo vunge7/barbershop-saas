@@ -153,9 +153,15 @@ export async function saveSplitRules(_: ActionState, data: FormData): Promise<Ac
         .map(String)
         .map((professionalId) => ({ destination: "PROFESSIONALS", professionalId, percentage: percent(`own-${professionalId}`) })),
     ].filter((rule) => filled(rule.percentage));
-    await api("/split-rules", { method: "POST", json: { validFrom: text(data, "validFrom"), rules } });
-    // A divisão entra no fecho do mês, nos relatórios e na parte estimada de cada profissional
-    return done("Divisão guardada.", "split-rules", "closings", "reports", "visits");
+    // Salários mensais: indicados por valor (sem percentagem), também fora dos 100%
+    const salaries = data
+      .getAll("salaryProfessionalId")
+      .map(String)
+      .map((professionalId) => ({ destination: "SALARIES", professionalId, amount: money(data, `salary-${professionalId}`) }))
+      .filter((rule) => filled(rule.amount));
+    await api("/split-rules", { method: "POST", json: { validFrom: text(data, "validFrom"), rules: [...rules, ...salaries] } });
+    // A divisão entra no fecho do mês, nos envelopes, nos relatórios e na parte estimada de cada profissional
+    return done("Divisão guardada.", "split-rules", "closings", "envelopes", "reports", "visits");
   });
 }
 

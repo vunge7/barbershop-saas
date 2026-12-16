@@ -35,6 +35,7 @@ import {
   setPartnerActive,
 } from "./actions";
 import { ProfessionalRates } from "./professional-rates";
+import { ProfessionalSalaries } from "./professional-salaries";
 import { SplitTotal } from "./split-total";
 
 const TABS = [
@@ -572,17 +573,28 @@ async function Rules() {
     query<Professional[]>("/professionals"),
   ]);
   const label = (r: RuleSet["rules"][number]) =>
-    r.professionalId
+    r.destination === "SALARIES"
+      ? `Salário: ${r.professionalName}`
+      : r.professionalId
       ? `Profissional: ${r.professionalName} (percentagem própria)`
-      : (({ PROFESSIONALS: "Profissionais (base, sobre a produção de cada um)", EXPENSES: "Envelope de despesas", RENT: "Envelope da renda" })[
+      : r.destination === "PARTNER"
+      ? `Sócio: ${r.partnerName}`
+      : { PROFESSIONALS: "Profissionais (base, sobre a produção de cada um)", EXPENSES: "Envelope de despesas", RENT: "Envelope da renda" }[
           r.destination
-        ] ?? `Sócio: ${r.partnerName}`);
-  // O formulário parte das percentagens em vigor (as próprias dos profissionais ficam à parte)
+        ];
+  // O salário vem em valor, as outras regras em percentagem
+  const value = (r: RuleSet["rules"][number]) => (r.destination === "SALARIES" ? formatKz(r.amount) : formatPercent(r.percentage ?? 0));
+  // O formulário parte das percentagens em vigor (as próprias e os salários dos profissionais ficam à parte)
   const percentOf = (destination: string, partnerId?: string) =>
     current.rules.find((r) => r.destination === destination && !r.professionalId && (!partnerId || r.partnerId === partnerId))?.percentage ??
     "";
-  const ownRates = current.rules.flatMap((r) => (r.professionalId ? [{ professionalId: r.professionalId, percentage: r.percentage }] : []));
-  // Os inactivos não podem ter percentagem própria (a API recusa)
+  const ownRates = current.rules.flatMap((r) =>
+    r.destination === "PROFESSIONALS" && r.professionalId ? [{ professionalId: r.professionalId, percentage: r.percentage ?? "" }] : [],
+  );
+  const salaries = current.rules.flatMap((r) =>
+    r.destination === "SALARIES" && r.professionalId ? [{ professionalId: r.professionalId, amount: r.amount ?? "" }] : [],
+  );
+  // Os inactivos não podem ter percentagem própria nem salário (a API recusa)
   const activeProfessionals = professionals.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name }));
   // Por omissão, o início do mês corrente; nunca antes do conjunto mais recente (a API recusa)
   const latest = history.reduce((max, set) => (set.validFrom && set.validFrom > max ? set.validFrom : max), "");
@@ -644,6 +656,16 @@ async function Rules() {
             </span>
             <ProfessionalRates professionals={activeProfessionals} initial={ownRates} />
           </fieldset>
+          <fieldset className="flex flex-col gap-2 border-t border-line pt-3">
+            <legend className="sr-only">Salário mensal por profissional</legend>
+            <span className="font-semibold">Salário mensal por profissional</span>
+            <span className="text-xs text-muted">
+              Para quem recebe um salário fixo em vez de comissão. Não entra nos 100%: a percentagem base sobre o que estes
+              profissionais facturam vai para o envelope dos salários, que paga os salários no fecho do mês. Quem tem salário
+              não pode ter percentagem própria.
+            </span>
+            <ProfessionalSalaries professionals={activeProfessionals} initial={salaries} />
+          </fieldset>
           <Field label="Em vigor a partir de" hint="A base, os sócios, as despesas e a renda têm de somar 100%. Com a mesma data, substitui o conjunto existente.">
             <input name="validFrom" type="date" required min={latest || undefined} defaultValue={validFrom} className={inputClass} />
           </Field>
@@ -660,7 +682,7 @@ async function Rules() {
               {current.rules.map((r) => (
                 <li key={r.id} className="flex justify-between py-2">
                   <span>{label(r)}</span>
-                  <span className="font-semibold tabular-nums">{formatPercent(r.percentage)}</span>
+                  <span className="font-semibold tabular-nums">{value(r)}</span>
                 </li>
               ))}
             </ul>
@@ -675,7 +697,7 @@ async function Rules() {
               <div className="font-semibold">
                 {formatDate(set.validFrom!)} → {set.validTo ? formatDate(set.validTo) : "em vigor"}
               </div>
-              <div className="text-muted">{set.rules.map((r) => `${label(r)} ${formatPercent(r.percentage)}`).join(" · ")}</div>
+              <div className="text-muted">{set.rules.map((r) => `${label(r)} ${value(r)}`).join(" · ")}</div>
             </li>
           ))}
         </ul>

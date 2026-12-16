@@ -7,6 +7,7 @@ import { Alert, Badge, CashRow, Card, EmptyState, Highlight, PageHeader, Stat } 
 import { ApiError, query } from "@/lib/api";
 import {
   currentPeriod,
+  DESTINATION_LABELS,
   ENVELOPE_LABELS,
   formatDateTime,
   formatKz,
@@ -17,15 +18,8 @@ import {
   STATUS_LABELS,
 } from "@/lib/format";
 import { hasRole, requireSession } from "@/lib/session";
-import type { CashReport, Closing, Partner, PaymentSummary, VisitSummary } from "@/lib/types";
+import type { CashReport, Closing, ClosingLine, Partner, PaymentSummary, VisitSummary } from "@/lib/types";
 import { approveClosing, calculateClosing, payLine, submitClosing } from "./actions";
-
-const DESTINATION_LABELS: Record<string, string> = {
-  PROFESSIONALS: "Profissional",
-  PARTNER: "Sócio",
-  EXPENSES: "Envelope",
-  RENT: "Envelope",
-};
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const session = await requireSession(["PARTNER", "MANAGER"]);
@@ -101,7 +95,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <div className="mt-3 border-t border-line pt-3">
             <div className="mb-1 text-xs font-semibold text-muted">Dos quais</div>
             <dl className="flex flex-col gap-1 text-sm tabular-nums">
-              <CashRow label="Envelopes (despesas e renda)" value={cash.envelopes} strong />
+              <CashRow label="Envelopes (despesas, renda e salários)" value={cash.envelopes} strong />
               <CashRow label="A pagar a sócios e profissionais" value={cash.owedToPeople} strong />
             </dl>
             {Number(cash.loansOutstanding) > 0 && (
@@ -158,39 +152,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             // Lista em vez de tabela: lê-se no telefone sem deslizar para o lado
             <ul className="divide-y divide-line">
               {closing.lines.map((l, index) => (
-                <li key={l.id ?? index} className="py-3 first:pt-0">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-semibold">{l.name}</div>
-                      <div className="text-xs text-muted">
-                        {DESTINATION_LABELS[l.destination]} · {formatPercent(l.percentage)} de {formatKz(l.baseAmount)}
-                      </div>
-                    </div>
-                    <div className={clsx("text-right font-bold tabular-nums", Number(l.netAmount) < 0 && "text-red-600 dark:text-red-400")}>
-                      {formatKz(l.netAmount)}
-                    </div>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                    <span className="tabular-nums">
-                      Bruto {formatKz(l.grossAmount)}
-                      {Number(l.advances) ? ` − adiantamentos ${formatKz(l.advances)}` : ""}
-                    </span>
-                    {status === "CLOSED" &&
-                      (l.destination === "EXPENSES" || l.destination === "RENT" ? (
-                        <span>Creditado</span>
-                      ) : l.paidAt ? (
-                        <Badge tone="success">Pago</Badge>
-                      ) : (
-                        <ActionForm action={payLine}>
-                          {hidden}
-                          <input type="hidden" name="lineId" value={l.id} />
-                          <SubmitButton variant="secondary" size="sm" pendingText="…">
-                            Marcar pago
-                          </SubmitButton>
-                        </ActionForm>
-                      ))}
-                  </div>
-                </li>
+                <LineItem key={l.id ?? index} line={l} period={period} closed={status === "CLOSED"} />
               ))}
               <li className="flex justify-between pt-3 font-bold">
                 <span>Total</span>
@@ -198,6 +160,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               </li>
             </ul>
           )}
+        </Card>
+      )}
+
+      {closing?.salaries && closing.salaries.length > 0 && (
+        <Card title="Salários">
+          <p className="mb-3 text-sm text-muted">Pagos pelo envelope dos salários, fora da divisão da receita.</p>
+          <ul className="divide-y divide-line">
+            {closing.salaries.map((l, index) => (
+              <LineItem key={l.id ?? index} line={l} period={period} closed={status === "CLOSED"} />
+            ))}
+          </ul>
         </Card>
       )}
 
@@ -234,7 +207,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <span className="text-right tabular-nums">
                   <span className="block font-semibold">{formatKz(r.total)}</span>
                   <span className="text-muted">
-                    parte ({formatPercent(r.rate ?? summary.professionalsRate)}): {formatKz(r.estimatedShare)}
+                    {r.salaried
+                      ? "Assalariado (sem comissão)"
+                      : `parte (${formatPercent(r.rate ?? summary.professionalsRate)}): ${formatKz(r.estimatedShare)}`}
                   </span>
                 </span>
               </li>
@@ -243,5 +218,47 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         )}
       </Card>
     </div>
+  );
+}
+
+/** Linha do fecho: uma parte da divisão ou o salário de um profissional (SALARIES com professionalId) */
+function LineItem({ line: l, period, closed }: { line: ClosingLine; period: string; closed: boolean }) {
+  const salary = l.destination === "SALARIES" && !!l.professionalId;
+  // As partes dos envelopes são creditadas pelo fecho; não há nada a pagar
+  const envelope = l.destination === "EXPENSES" || l.destination === "RENT" || (l.destination === "SALARIES" && !l.professionalId);
+  return (
+    <li className="py-3 first:pt-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-semibold">{l.name}</div>
+          <div className="text-xs text-muted">
+            {salary ? "Salário mensal" : `${DESTINATION_LABELS[l.destination]} · ${formatPercent(l.percentage)} de ${formatKz(l.baseAmount)}`}
+          </div>
+        </div>
+        <div className={clsx("text-right font-bold tabular-nums", Number(l.netAmount) < 0 && "text-red-600 dark:text-red-400")}>
+          {formatKz(l.netAmount)}
+        </div>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span className="tabular-nums">
+          Bruto {formatKz(l.grossAmount)}
+          {Number(l.advances) ? ` − adiantamentos ${formatKz(l.advances)}` : ""}
+        </span>
+        {closed &&
+          (envelope ? (
+            <span>Creditado</span>
+          ) : l.paidAt ? (
+            <Badge tone="success">Pago</Badge>
+          ) : (
+            <ActionForm action={payLine}>
+              <input type="hidden" name="period" value={period} />
+              <input type="hidden" name="lineId" value={l.id} />
+              <SubmitButton variant="secondary" size="sm" pendingText="…">
+                Marcar pago
+              </SubmitButton>
+            </ActionForm>
+          ))}
+      </div>
+    </li>
   );
 }

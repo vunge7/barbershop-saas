@@ -26,7 +26,8 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const [expenses, categories, envelopes] = await Promise.all([
     query<Expense[]>(`/expenses?from=${period}-01&to=${periodEnd(period)}`),
     query<ExpenseCategory[]>("/expense-categories"),
-    query<EnvelopeBalance[]>(`/envelopes?period=${period}`),
+    // O envelope dos salários não paga despesas: fica de fora
+    query<EnvelopeBalance[]>(`/envelopes?period=${period}`).then((list) => list.filter((e) => e.envelope !== "SALARIES")),
   ]);
   const fixedIds = new Set(categories.filter((c) => c.type === "FIXED").map((c) => c.id));
   const bills = expenses.filter((e) => fixedIds.has(e.categoryId));

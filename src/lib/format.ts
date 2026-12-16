@@ -82,6 +82,16 @@ export const PAYMENT_LABELS: Record<string, string> = {
 export const ENVELOPE_LABELS: Record<string, string> = {
   EXPENSES: "Despesas",
   RENT: "Renda",
+  SALARIES: "Salários",
+};
+
+/** Destino de uma linha do fecho (SALARIES com profissional é o salário dessa pessoa) */
+export const DESTINATION_LABELS: Record<string, string> = {
+  PROFESSIONALS: "Profissional",
+  SALARIES: "Salários",
+  PARTNER: "Sócio",
+  EXPENSES: "Envelope",
+  RENT: "Envelope",
 };
 
 export const ROLE_LABELS: Record<string, string> = {
