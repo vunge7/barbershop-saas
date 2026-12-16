@@ -107,10 +107,43 @@ body {
   rotate: var(--motif-rotate);
 }
 
+/* Postes do ecrã de entrada: o padrão de cada aparência a correr, como um poste de barbeiro a rodar.
+   Um ladrilho próprio (e não --motif) para o deslocamento fechar o ciclo sem saltos. */
+.pole {
+  --pole-motif: linear-gradient(45deg, #000 25%, transparent 25% 50%, #000 50% 75%, transparent 75%);
+  --pole-size: 36px 36px;
+  --pole-shift: 0 -36px;
+  --pole-speed: 1.6s;
+  background: var(--brand);
+  mask-image: var(--pole-motif);
+  mask-size: var(--pole-size);
+  animation: pole-spin var(--pole-speed) linear infinite;
+}
+
+[data-look="salon"] .pole {
+  --pole-motif: var(--motif);
+  --pole-size: 40px 14px;
+  --pole-shift: 40px 0;
+  --pole-speed: 2.2s;
+}
+
+@keyframes pole-spin {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: var(--pole-shift);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0s !important;
+  }
+
+  .pole {
+    animation: none;
   }
 }
