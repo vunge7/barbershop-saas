@@ -46,6 +46,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const ended = period < currentPeriod();
   const alreadyApproved = !!myPartner && !!closing?.approvals.some((a) => a.partnerId === myPartner.id);
   const hidden = <input type="hidden" name="period" value={period} />;
+  const salariesEnvelope = closing?.envelopes.find((e) => e.envelope === "SALARIES");
 
   return (
     <div className="flex flex-col gap-4">
@@ -166,6 +167,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       {closing?.salaries && closing.salaries.length > 0 && (
         <Card title="Salários">
           <p className="mb-3 text-sm text-muted">Pagos pelo envelope dos salários, fora da divisão da receita.</p>
+          {/* O envelope recebe a parte dos salários e paga os salários do mês; o que sobra fica lá */}
+          {salariesEnvelope && (
+            <dl className="mb-3 flex flex-col gap-1 border-b border-line pb-3 text-sm tabular-nums">
+              {Number(salariesEnvelope.openingBalance) !== 0 && <CashRow label="Saldo do mês anterior" value={salariesEnvelope.openingBalance} />}
+              <CashRow label="+ Parte dos salários" value={salariesEnvelope.ins} />
+              <CashRow label="− Salários do mês" value={salariesEnvelope.outs} />
+              <CashRow label="Fica no envelope" value={salariesEnvelope.balance} strong />
+            </dl>
+          )}
           <ul className="divide-y divide-line">
             {closing.salaries.map((l, index) => (
               <LineItem key={l.id ?? index} line={l} period={period} closed={status === "CLOSED"} />
